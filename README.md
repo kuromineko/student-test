@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="StudentTest/Resources/AppIcon.png" width="96" alt="StudentTest Icon" />
+</p>
+
 # StudentTest
 
 **StudentTest** คือระบบบริหารจัดการการสอบ ออกข้อสอบ สร้างกระดาษคำตอบ และตรวจข้อสอบอัตโนมัติด้วยเทคโนโลยี OMR (Optical Mark Recognition) แบบ Open Source สำหรับสถานศึกษา พัฒนาด้วย C# WPF (.NET 10), SQLite และ OpenCvSharp ออกแบบส่วนติดต่อผู้ใช้ให้ปฏิบัติงานเรียงตามลำดับขั้นตอนในรูปแบบ **BookMark 2551 (มาตรฐาน สพฐ.)** พร้อมไอคอน Vector SVG ทั้งระบบ
@@ -169,5 +173,7 @@ StudentTest/
 
 ## แนวทางการร่วมพัฒนาและสัญญาอนุญาต
 
+- **ผู้พัฒนา (Developer)**: `kuromineko_dev`
+- **เว็บไซต์ประกาศผลสอบออนไลน์คู่กัน (PHP Web Portal)**: [kuromineko/StudentTest-Webportal](https://github.com/kuromineko/StudentTest-Webportal)
 - **การร่วมพัฒนา (Contributing)**: ยินดีต้อนรับการเปิด Issue เพื่อแจ้งข้อผิดพลาด เสนอแนะฟีเจอร์ หรือส่ง Pull Request เพื่อร่วมพัฒนาโครงการให้ดียิ่งขึ้นสำหรับสถานศึกษา
 - **สัญญาอนุญาต (License)**: เผยแพร่ภายใต้สัญญาอนุญาต [MIT License](LICENSE)

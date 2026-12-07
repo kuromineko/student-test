@@ -8,7 +8,17 @@
     <UseWPF>true</UseWPF>
     <PlatformTarget>x64</PlatformTarget>
     <Platforms>AnyCPU;x64</Platforms>
+    <ApplicationIcon>Resources\AppIcon.ico</ApplicationIcon>
+    <Product>StudentTest</Product>
+    <Authors>kuromineko_dev</Authors>
+    <Company>kuromineko_dev</Company>
+    <Copyright>Copyright (c) 2026 kuromineko_dev</Copyright>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Resources\AppIcon.ico" />
+    <Resource Include="Resources\AppIcon.png" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="ClosedXML" Version="0.105.1" />
