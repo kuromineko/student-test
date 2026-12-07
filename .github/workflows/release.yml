@@ -1,0 +1,105 @@
+name: Build and Publish Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag name (e.g. v1.0.0)'
+        required: true
+        default: 'v1.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Determine release tag
+        id: meta
+        shell: pwsh
+        run: |
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            $tag = "${{ github.event.inputs.tag }}"
+          } else {
+            $tag = "${{ github.ref_name }}"
+          }
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: Restore NuGet packages
+        shell: pwsh
+        run: dotnet restore StudentTest/StudentTest.csproj -r win-x64
+
+      - name: Publish Windows x64 (Standalone Self-Contained)
+        shell: pwsh
+        run: |
+          dotnet publish StudentTest/StudentTest.csproj -c Release -p:Platform=x64 -r win-x64 --self-contained true -o dist/standalone
+          Copy-Item README.md, LICENSE dist/standalone/
+
+      - name: Publish Windows x64 (Framework-Dependent)
+        shell: pwsh
+        run: |
+          dotnet publish StudentTest/StudentTest.csproj -c Release -p:Platform=x64 -r win-x64 --self-contained false -o dist/framework-dependent
+          Copy-Item README.md, LICENSE dist/framework-dependent/
+
+      - name: Package Release ZIP archives & SHA-256 checksums
+        shell: pwsh
+        run: |
+          $tag = "${{ steps.meta.outputs.tag }}"
+          New-Item -ItemType Directory -Force -Path dist/release | Out-Null
+          $zipStandalone = "dist/release/StudentTest-$tag-win-x64-standalone.zip"
+          $zipFramework  = "dist/release/StudentTest-$tag-win-x64.zip"
+
+          Compress-Archive -Path dist/standalone/* -DestinationPath $zipStandalone -CompressionLevel Optimal
+          Compress-Archive -Path dist/framework-dependent/* -DestinationPath $zipFramework -CompressionLevel Optimal
+
+          $hashes = @()
+          foreach ($f in @($zipStandalone, $zipFramework)) {
+            $h = (Get-FileHash $f -Algorithm SHA256).Hash.ToLower()
+            $hashes += "$h  $(Split-Path $f -Leaf)"
+          }
+          $hashes | Out-File -FilePath dist/release/SHA256SUMS.txt -Encoding ascii
+
+      - name: Create GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ steps.meta.outputs.tag }}"
+          $notesTemplate = @'
+          # StudentTest __TAG__ (Open Source Release)
+
+          ระบบบริหารจัดการการสอบ ออกข้อสอบ สร้างกระดาษคำตอบ และตรวจข้อสอบอัตโนมัติ (OMR) สำหรับสถานศึกษา พัฒนาโดย **kuromineko_dev** เผยแพร่ภายใต้สัญญาอนุญาต **MIT License** (ใช้งานฟรีเต็มรูปแบบและพัฒนาต่อยอดได้โดยไม่มีเงื่อนไข)
+
+          ## ไฟล์สำหรับดาวน์โหลด
+          - **`StudentTest-__TAG__-win-x64-standalone.zip` (แนะนำ)**: แตกไฟล์แล้วเปิด `StudentTest.exe` ใช้งานได้ทันที ไม่ต้องติดตั้ง .NET 10 Runtime เพิ่มเติม
+          - **`StudentTest-__TAG__-win-x64.zip`**: ขนาดไฟล์เล็กกว่า (สำหรับเครื่องที่ติดตั้ง .NET 10 Desktop Runtime ไว้แล้ว)
+          - **`SHA256SUMS.txt`**: ค่าตรวจสอบความสมบูรณ์ของไฟล์
+
+          ## ไฮไลต์เวอร์ชัน __TAG__
+          - ถอดระบบ USB Hardlock และไฟล์ `.LIC` ออกทั้งหมด ใช้งานฟรีเต็มรูปแบบ
+          - ปรับ UI สไตล์ **BookMark 2551 (มาตรฐาน สพฐ.)** พร้อมไอคอน Vector SVG และไอคอนประจำโปรแกรม
+          - ส่งออกฐานข้อมูลรายครู **1 ไฟล์ต่อครู 1 คน** รวมทุกวิชา/ระดับชั้นที่สอน และโหลดรหัส/ชื่อครูอัตโนมัติตอน Login
+          - ตรวจข้อสอบ OMR ด้วย OpenCV (ไฟล์ภาพ, กล้อง Webcam และมือถือผ่าน Wi-Fi + QR Code), บาร์โค้ด Code 39 และพิมพ์รายงานสรุปผล Excel
+          - **เมนู 5 (ส่งออกฐานข้อมูลสำหรับเว็บ)**: ส่งออกไฟล์ `.STDB` ปลอดข้อมูลลับ (DB ตั้งต้น, แยกรายการสอบ และรวมทุกการสอบ) พร้อม SHA-256 Hash ตาม PDPA ใช้งานคู่กับ [StudentTest-Webportal](https://github.com/kuromineko/StudentTest-Webportal)
+          - เพิ่มหน้าต่าง **เกี่ยวกับระบบ & ผู้พัฒนา (About)**
+          '@
+          $notesTemplate.Replace('__TAG__', $tag) | Out-File -FilePath dist/release/NOTES.md -Encoding utf8
+
+          gh release create "$tag" `
+            "dist/release/StudentTest-$tag-win-x64-standalone.zip" `
+            "dist/release/StudentTest-$tag-win-x64.zip" `
+            "dist/release/SHA256SUMS.txt" `
+            --title "StudentTest $tag (Open Source)" `
+            --notes-file dist/release/NOTES.md
