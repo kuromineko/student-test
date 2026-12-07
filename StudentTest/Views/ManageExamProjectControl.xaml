@@ -1,0 +1,60 @@
+﻿<UserControl x:Class="StudentTest.Views.ManageExamProjectControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="Transparent">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- หัวข้อ -->
+        <TextBlock Text="📝 สร้างและจัดการโครงการสอบ" FontSize="20" FontWeight="Bold" Foreground="#2C3E50" Margin="0,0,0,15"/>
+
+        <!-- ฟอร์มกรอกข้อมูล (จัดเป็นแนวนอน) -->
+        <Border Grid.Row="1" Background="White" CornerRadius="8" Padding="15" Margin="0,0,0,20">
+            <Border.Effect>
+                <DropShadowEffect Color="Gray" BlurRadius="5" Opacity="0.2" ShadowDepth="2"/>
+            </Border.Effect>
+            <WrapPanel VerticalAlignment="Center">
+
+                <StackPanel Margin="0,0,15,10">
+                    <TextBlock Text="ชื่อโครงการสอบ:" FontWeight="Bold" Foreground="#34495E" Margin="0,0,0,5"/>
+                    <TextBox x:Name="TxtProjectName" Width="200" Height="30" Padding="5" ToolTip="เช่น สอบกลางภาค, Pre-Test"/>
+                </StackPanel>
+
+                <StackPanel Margin="0,0,15,10">
+                    <TextBlock Text="ปีการศึกษา:" FontWeight="Bold" Foreground="#34495E" Margin="0,0,0,5"/>
+                    <TextBox x:Name="TxtAcademicYear" Width="100" Height="30" Padding="5" ToolTip="เช่น 2569"/>
+                </StackPanel>
+
+                <StackPanel Margin="0,0,15,10">
+                    <TextBlock Text="เทอม:" FontWeight="Bold" Foreground="#34495E" Margin="0,0,0,5"/>
+                    <ComboBox x:Name="CmbSemester" Width="80" Height="30">
+                        <ComboBoxItem Content="1" IsSelected="True"/>
+                        <ComboBoxItem Content="2"/>
+                        <ComboBoxItem Content="3 (ซัมเมอร์)"/>
+                    </ComboBox>
+                </StackPanel>
+
+                <Button x:Name="BtnSaveProject" Content="💾 บันทึกโครงการ" Width="120" Height="30" Background="#27AE60" Foreground="White" FontWeight="Bold" Margin="0,15,0,0" BorderThickness="0" Click="BtnSaveProject_Click"/>
+            </WrapPanel>
+        </Border>
+
+        <!-- ตารางแสดงข้อมูล -->
+        <!-- 🌟 เติม MouseDoubleClick ไว้ตรงนี้ครับ (ในบรรทัดของ DataGrid) -->
+        <DataGrid x:Name="DgProjects" Grid.Row="2" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True" Background="White" RowHeight="35" ColumnHeaderHeight="35" MouseDoubleClick="DgProjects_MouseDoubleClick">
+
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="รหัส" Binding="{Binding ProjectId}" Width="60"/>
+                <DataGridTextColumn Header="ชื่อโครงการสอบ" Binding="{Binding ProjectName}" Width="*"/>
+                <DataGridTextColumn Header="ปีการศึกษา" Binding="{Binding AcademicYear}" Width="100"/>
+                <DataGridTextColumn Header="เทอม" Binding="{Binding Semester}" Width="80"/>
+                <DataGridTextColumn Header="สถานะ" Binding="{Binding IsActive}" Width="80"/>
+            </DataGrid.Columns>
+
+        </DataGrid>
+    </Grid>
+</UserControl>

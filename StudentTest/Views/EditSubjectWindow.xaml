@@ -1,0 +1,38 @@
+﻿<Window x:Class="StudentTest.Views.EditSubjectWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="แก้ไขข้อมูลรายวิชา" Height="350" Width="400"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize" Background="#ECF0F1">
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <TextBlock Text="✏️ แก้ไขข้อมูลรายวิชา" FontSize="18" FontWeight="Bold" Foreground="#2C3E50" Margin="0,0,0,20"/>
+
+        <!-- ฟอร์มกรอกข้อมูล -->
+        <StackPanel Grid.Row="1">
+            <TextBlock Text="รหัสวิชา (ไม่สามารถแก้ไขได้):" FontWeight="Bold" Foreground="#7F8C8D" Margin="0,0,0,5"/>
+            <TextBox x:Name="TxtSubjectCode" Height="30" Padding="5" Margin="0,0,0,15" IsEnabled="False" Background="#E5E7E9"/>
+
+            <TextBlock Text="ชื่อรายวิชา:" FontWeight="Bold" Foreground="#34495E" Margin="0,0,0,5"/>
+            <TextBox x:Name="TxtSubjectName" Height="30" Padding="5" Margin="0,0,0,15"/>
+
+            <TextBlock Text="ระดับชั้น:" FontWeight="Bold" Foreground="#34495E" Margin="0,0,0,5"/>
+            <ComboBox x:Name="CmbLevel" Height="30" Margin="0,0,0,15" IsEditable="True">
+                <ComboBoxItem Content="ป.1"/>
+                <ComboBoxItem Content="ม.1"/>
+                <ComboBoxItem Content="ปวช. 1"/>
+                <ComboBoxItem Content="ปวส. 1"/>
+            </ComboBox>
+        </StackPanel>
+
+        <!-- ปุ่มบันทึก / ยกเลิก -->
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+            <Button x:Name="BtnCancel" Content="ยกเลิก" Width="80" Height="35" Background="#BDC3C7" BorderThickness="0" Margin="0,0,10,0" Click="BtnCancel_Click"/>
+            <Button x:Name="BtnSave" Content="💾 อัปเดตข้อมูล" Width="120" Height="35" Background="#F39C12" Foreground="White" FontWeight="Bold" BorderThickness="0" Click="BtnSave_Click"/>
+        </StackPanel>
+    </Grid>
+</Window>

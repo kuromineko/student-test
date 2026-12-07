@@ -1,0 +1,110 @@
+﻿<Window x:Class="StudentTest.Views.AnswerSheetGeneratorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="สร้างกระดาษคำตอบ - StudentTest" Height="768" Width="1024"
+        WindowStartupLocation="CenterScreen" Background="#ECF0F1">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <!-- แผงควบคุมด้านซ้าย -->
+            <ColumnDefinition Width="320"/>
+            <!-- พื้นที่พรีวิวกระดาษด้านขวา -->
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- ================= ฝั่งซ้าย: แผงควบคุม ================= -->
+        <Border Grid.Column="0" Background="White" BorderBrush="#D0D3D4" BorderThickness="0,0,1,0" Padding="20">
+            <StackPanel>
+                <TextBlock Text="⚙️ ตั้งค่ากระดาษคำตอบ" FontSize="20" FontWeight="Bold" Foreground="#2C3E50" Margin="0,0,0,20"/>
+
+                <TextBlock Text="รายวิชาที่สอบ:" FontWeight="Bold" Foreground="#7F8C8D"/>
+                <TextBlock x:Name="TxtSubjectName" Text="รหัส - ชื่อวิชา" FontSize="16" Foreground="#2980B9" TextWrapping="Wrap" Margin="0,0,0,15"/>
+
+                <TextBlock Text="ภาคเรียน / ปีการศึกษา:" FontWeight="Bold" Foreground="#34495E" Margin="0,0,0,5"/>
+                <TextBox x:Name="TxtTermYear" Height="30" Padding="5,0" VerticalContentAlignment="Center" Margin="0,0,0,15" Text="1/2569"/>
+
+                <TextBlock Text="วันที่สอบ:" FontWeight="Bold" Foreground="#34495E" Margin="0,0,0,5"/>
+                <DatePicker x:Name="DpExamDate" Height="30" Margin="0,0,0,15"/>
+
+                <TextBlock Text="เวลาที่ใช้สอบ (นาที):" FontWeight="Bold" Foreground="#34495E" Margin="0,0,0,5"/>
+                <TextBox x:Name="TxtTimeLimit" Height="30" Padding="5,0" VerticalContentAlignment="Center" Margin="0,0,0,15" Text="60"/>
+
+                <TextBlock Text="จำนวนกระดาษสำรอง (แผ่น):" FontWeight="Bold" Foreground="#34495E" Margin="0,0,0,5"/>
+                <TextBox x:Name="TxtSpareCount" Height="30" Padding="5,0" VerticalContentAlignment="Center" Margin="0,0,0,15" Text="5"/>
+
+                <TextBlock Text="ขนาดกระดาษคำตอบ:" Margin="0,5,0,5" FontWeight="Bold" Foreground="#34495E"/>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,15">
+                    <RadioButton x:Name="RbSizeA4" Content="A4 เต็มแผ่น" Margin="0,0,10,0" IsChecked="True"/>
+                    <RadioButton x:Name="RbSizeA5" Content="ครึ่ง A4 (ประหยัด)"/>
+                </StackPanel>
+
+                <!-- 🌟 เปลี่ยนวิธีการเรนเดอร์สีใน ComboBox ให้โชว์กล่องสีจริงๆ -->
+                <TextBlock Text="โทนสีกระดาษคำตอบ:" Margin="0,0,0,5" FontWeight="Bold" Foreground="#34495E"/>
+                <ComboBox x:Name="CmbThemeColor" Height="32" Margin="0,0,0,25" SelectionChanged="CmbThemeColor_SelectionChanged">
+
+                    <ComboBoxItem Tag="#203864" IsSelected="True">
+                        <StackPanel Orientation="Horizontal" Margin="2">
+                            <Rectangle Width="16" Height="16" Fill="#203864" Stroke="Gray" StrokeThickness="1" Margin="0,0,8,0"/>
+                            <TextBlock Text="สีน้ำเงินเข้ม (มาตรฐาน)" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </ComboBoxItem>
+
+                    <!-- 🌟 เพิ่มตัวเลือกสีฟ้าตามรีเควสต์ -->
+                    <ComboBoxItem Tag="#3498DB">
+                        <StackPanel Orientation="Horizontal" Margin="2">
+                            <Rectangle Width="16" Height="16" Fill="#3498DB" Stroke="Gray" StrokeThickness="1" Margin="0,0,8,0"/>
+                            <TextBlock Text="สีฟ้า (แยกชุด/ระดับชั้น)" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </ComboBoxItem>
+
+                    <ComboBoxItem Tag="#2C3E50">
+                        <StackPanel Orientation="Horizontal" Margin="2">
+                            <Rectangle Width="16" Height="16" Fill="#2C3E50" Stroke="Gray" StrokeThickness="1" Margin="0,0,8,0"/>
+                            <TextBlock Text="สีดำ (เหมาะกับปรินต์ขาวดำ)" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </ComboBoxItem>
+
+                    <ComboBoxItem Tag="#C0392B">
+                        <StackPanel Orientation="Horizontal" Margin="2">
+                            <Rectangle Width="16" Height="16" Fill="#C0392B" Stroke="Gray" StrokeThickness="1" Margin="0,0,8,0"/>
+                            <TextBlock Text="สีแดง (แยกชุด/ระดับชั้น)" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </ComboBoxItem>
+
+                    <ComboBoxItem Tag="#27AE60">
+                        <StackPanel Orientation="Horizontal" Margin="2">
+                            <Rectangle Width="16" Height="16" Fill="#27AE60" Stroke="Gray" StrokeThickness="1" Margin="0,0,8,0"/>
+                            <TextBlock Text="สีเขียว (แยกชุด/ระดับชั้น)" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </ComboBoxItem>
+
+                    <ComboBoxItem Tag="#D35400">
+                        <StackPanel Orientation="Horizontal" Margin="2">
+                            <Rectangle Width="16" Height="16" Fill="#D35400" Stroke="Gray" StrokeThickness="1" Margin="0,0,8,0"/>
+                            <TextBlock Text="สีส้ม (แยกชุด/ระดับชั้น)" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </ComboBoxItem>
+
+                    <ComboBoxItem Tag="#8E44AD">
+                        <StackPanel Orientation="Horizontal" Margin="2">
+                            <Rectangle Width="16" Height="16" Fill="#8E44AD" Stroke="Gray" StrokeThickness="1" Margin="0,0,8,0"/>
+                            <TextBlock Text="สีม่วง (แยกชุด/ระดับชั้น)" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </ComboBoxItem>
+
+                </ComboBox>
+
+                <Button x:Name="BtnGenerate" Content="🔄 อัปเดตพรีวิว" Height="40" Background="#F39C12" Foreground="White" FontWeight="Bold" FontSize="14" BorderThickness="0" Margin="0,0,0,10" Click="BtnGenerate_Click"/>
+
+                <Button x:Name="BtnGenerateBlank" Content="📄 สร้าง Template เปล่า" Height="40" Background="#7F8C8D" Foreground="White" FontWeight="Bold" FontSize="14" BorderThickness="0" Margin="0,0,0,10" Click="BtnGenerateBlank_Click"/>
+
+                <Button x:Name="BtnPrint" Content="🖨️ พิมพ์ / บันทึกเป็น PDF" Height="45" Background="#27AE60" Foreground="White" FontWeight="Bold" FontSize="15" BorderThickness="0" Click="BtnPrint_Click"/>
+
+            </StackPanel>
+        </Border>
+
+        <!-- ================= ฝั่งขวา: พรีวิวกระดาษ ================= -->
+        <Grid Grid.Column="1" Background="#BDC3C7">
+            <DocumentViewer x:Name="DocViewer" Background="Transparent"/>
+        </Grid>
+    </Grid>
+</Window>

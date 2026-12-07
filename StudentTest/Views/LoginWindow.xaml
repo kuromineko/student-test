@@ -1,0 +1,36 @@
+﻿<Window x:Class="StudentTest.Views.LoginWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="เข้าสู่ระบบ - ระบบจัดสอบนักเรียน" Height="450" Width="350"
+        WindowStartupLocation="CenterScreen" ResizeMode="NoResize" Background="#ECF0F1">
+
+    <Grid Margin="30">
+        <!-- รวบทุกอย่างมาไว้ใน StackPanel เดียว จัดกึ่งกลางทีเดียว จะได้ไม่โดนตัดคำ -->
+        <StackPanel VerticalAlignment="Center">
+
+            <!-- โลโก้ / หัวข้อ -->
+            <TextBlock Text="🎓" FontSize="50" HorizontalAlignment="Center" Margin="0,0,0,10"/>
+            <TextBlock Text="ระบบจัดสอบนักเรียน" FontSize="20" FontWeight="Bold" Foreground="#2C3E50" HorizontalAlignment="Center" Margin="0,0,0,30"/>
+
+            <!-- ฟอร์มล็อกอิน -->
+            <TextBlock Text="รหัสผู้ใช้งาน (Username):" FontWeight="Bold" Foreground="#34495E" Margin="0,0,0,5"/>
+            <TextBox x:Name="TxtUsername" Height="35" Padding="5" Margin="0,0,0,15" FontSize="14" VerticalContentAlignment="Center"/>
+
+            <TextBlock Text="รหัสผ่าน (Password):" FontWeight="Bold" Foreground="#34495E" Margin="0,0,0,5"/>
+            <PasswordBox x:Name="TxtPassword" Height="35" Padding="5" Margin="0,0,0,25" FontSize="14" VerticalContentAlignment="Center"/>
+
+            <!-- ปุ่มเข้าสู่ระบบ -->
+            <Button x:Name="BtnLogin" Content="🚀 เข้าสู่ระบบ" Height="45" Background="#3498DB" Foreground="White" FontWeight="Bold" FontSize="16" BorderThickness="0" Click="BtnLogin_Click">
+                <Button.Resources>
+                    <Style TargetType="Border">
+                        <Setter Property="CornerRadius" Value="5"/>
+                    </Style>
+                </Button.Resources>
+            </Button>
+
+            <!-- ข้อความแจ้ง Error (ซ่อนไว้ตอนแรก) -->
+            <TextBlock x:Name="TxtError" Text="ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง!" Foreground="#E74C3C" HorizontalAlignment="Center" Margin="0,15,0,0" Visibility="Collapsed" FontWeight="Bold"/>
+
+        </StackPanel>
+    </Grid>
+</Window>
