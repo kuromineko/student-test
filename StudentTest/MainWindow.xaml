@@ -156,8 +156,16 @@
         <!-- แถบสถานะด้านล่างมาตรฐานโปรแกรม สพฐ. -->
         <Border Grid.Row="2" Background="#DCE4EE" BorderBrush="{StaticResource ObecBorderBrush}" BorderThickness="0,1,0,0" Padding="14,6">
             <DockPanel>
-                <TextBlock DockPanel.Dock="Right" Text="Developed by kuromineko_dev | MIT Open Source" Foreground="{StaticResource ObecTextMutedBrush}" FontSize="12" FontWeight="Bold"/>
-                <TextBlock Text="StudentTest V.1.0 (Open Source) - ระบบบริหารจัดการการสอบมาตรฐานสถานศึกษา" Foreground="{StaticResource ObecNavyBrush}" FontSize="12" FontWeight="Bold"/>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="Developed by kuromineko_dev | MIT Open Source" Foreground="{StaticResource ObecTextMutedBrush}" FontSize="12" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <Button x:Name="BtnAbout" Style="{StaticResource ObecSecondaryButton}" Height="26" Padding="10,0" FontSize="11.5" Click="BtnAbout_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Width="13" Height="13" Stretch="Uniform" Data="{StaticResource IconInfo}" Fill="{StaticResource ObecNavyBrush}" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="เกี่ยวกับโปรแกรม" VerticalAlignment="Center" Foreground="{StaticResource ObecNavyBrush}"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+                <TextBlock Text="StudentTest V.1.0 (Open Source) - ระบบบริหารจัดการการสอบมาตรฐานสถานศึกษา" Foreground="{StaticResource ObecNavyBrush}" FontSize="12" FontWeight="Bold" VerticalAlignment="Center"/>
             </DockPanel>
         </Border>
     </Grid>

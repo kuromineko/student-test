@@ -75,6 +75,13 @@
                                 <TextBlock Text="5. ส่งออกฐานข้อมูลสำหรับเว็บ" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
+
+                        <Button x:Name="BtnMenuAbout" Style="{StaticResource ObecSidebarButton}" Click="BtnMenuAbout_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Style="{StaticResource SvgIcon16}" Data="{StaticResource IconInfo}"/>
+                                <TextBlock Text="6. เกี่ยวกับระบบ &amp; ผู้พัฒนา" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
                     </StackPanel>
                 </DockPanel>
             </Border>

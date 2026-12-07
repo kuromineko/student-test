@@ -138,5 +138,11 @@ namespace StudentTest
                 this.Show();
             }
         }
+
+        private void BtnAbout_Click(object sender, RoutedEventArgs e)
+        {
+            AboutWindow about = new AboutWindow { Owner = this };
+            about.ShowDialog();
+        }
     }
 }

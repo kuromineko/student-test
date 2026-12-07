@@ -133,6 +133,12 @@ namespace StudentTest.Views
             MainContentArea.Visibility = Visibility.Visible;
         }
 
+        private void BtnMenuAbout_Click(object sender, RoutedEventArgs e)
+        {
+            AboutWindow about = new AboutWindow { Owner = this };
+            about.ShowDialog();
+        }
+
         private void BtnLogout_Click(object sender, RoutedEventArgs e)
         {
             this.Close();

@@ -1,0 +1,130 @@
+<Window x:Class="StudentTest.Views.AboutWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="เกี่ยวกับโปรแกรม StudentTest และผู้พัฒนา"
+        Width="660" Height="590"
+        MinWidth="620" MinHeight="550"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        Background="{StaticResource ObecSurfaceBgBrush}"
+        FontFamily="Tahoma">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- แถบหัวโปรแกรม OBEC Navy + Gold -->
+        <Border Grid.Row="0" Background="{StaticResource ObecNavyBrush}" BorderBrush="{StaticResource ObecGoldBrush}" BorderThickness="0,0,0,3" Padding="22,18">
+            <StackPanel Orientation="Horizontal">
+                <Image Source="pack://application:,,,/Resources/AppIcon.png" Width="68" Height="68" RenderOptions.BitmapScalingMode="HighQuality" Margin="0,0,16,0"/>
+                <StackPanel VerticalAlignment="Center">
+                    <Border Background="#2B4E8A" BorderBrush="#4C73B5" BorderThickness="1" CornerRadius="3" Padding="8,2" HorizontalAlignment="Left" Margin="0,0,0,5">
+                        <TextBlock Text="OPEN SOURCE SOFTWARE · MIT LICENSE · VERSION 1.0" Foreground="#FFE79A" FontSize="10.5" FontWeight="Bold"/>
+                    </Border>
+                    <TextBlock Text="StudentTest &amp; StudentTest Web Portal" Foreground="White" FontSize="20" FontWeight="Bold"/>
+                    <TextBlock Text="ระบบบริหารจัดการการสอบ ตรวจข้อสอบอัตโนมัติ (OMR) และประกาศผลสอบออนไลน์มาตรฐานสถานศึกษา" Foreground="#CBD7EA" FontSize="12" Margin="0,3,0,0"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- เนื้อหาเจตนารมณ์และข้อมูลผู้พัฒนา -->
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="20,16">
+            <StackPanel>
+                <!-- กล่องเจตนารมณ์ของผู้พัฒนา -->
+                <Border Style="{StaticResource ObecCardBorder}" Margin="0,0,0,14">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <Border Grid.Row="0" Background="{StaticResource ObecPanelHeaderBgBrush}" BorderBrush="{StaticResource ObecBorderBrush}" BorderThickness="0,0,0,1" Padding="14,8">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Width="15" Height="15" Stretch="Uniform" Data="{StaticResource IconSchool}" Fill="{StaticResource ObecNavyBrush}" Margin="0,0,8,0"/>
+                                <TextBlock Text="คำประกาศเจตนารมณ์ของผู้พัฒนา" FontWeight="Bold" FontSize="13.5" Foreground="{StaticResource ObecNavyBrush}"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Row="1" Padding="16,12" Background="#FAFBFD" BorderBrush="{StaticResource ObecGoldBrush}" BorderThickness="4,0,0,0">
+                            <StackPanel>
+                                <TextBlock TextWrapping="Wrap" FontSize="12.5" LineHeight="21" Foreground="{StaticResource ObecTextPrimaryBrush}" Margin="0,0,0,8">
+                                    โครงการ <Bold>StudentTest</Bold> และ <Bold>StudentTest Web Portal</Bold> พัฒนาขึ้นด้วยความมุ่งมั่นที่จะสนับสนุนงานวัดผลและประเมินผลทางการศึกษาของสถานศึกษาในประเทศไทย ให้สามารถเข้าถึงเครื่องมือจัดการข้อสอบ การตรวจกระดาษคำตอบอัตโนมัติ (OMR) และการประกาศผลสอบออนไลน์ที่มีมาตรฐาน ปลอดภัย และใช้งานได้จริง <Bold>โดยไม่มีค่าใช้จ่ายใด ๆ ทั้งสิ้น</Bold>
+                                </TextBlock>
+                                <TextBlock TextWrapping="Wrap" FontSize="12.5" LineHeight="21" Foreground="{StaticResource ObecTextPrimaryBrush}">
+                                    ผู้พัฒนาได้เผยแพร่ซอฟต์แวร์และซอร์สโค้ดทั้งหมดอย่างเสรีในรูปแบบ <Bold>Open Source</Bold> ภายใต้สัญญาอนุญาต <Bold>MIT License</Bold> เพื่อให้สถานศึกษา ครูผู้สอน นักพัฒนา และผู้สนใจทุกท่านสามารถนำไปใช้งานได้อย่างเต็มรูปแบบ รวมถึงศึกษา ดัดแปลง ปรับปรุง และพัฒนาต่อยอดได้อย่างอิสระ <Bold>โดยไม่มีเงื่อนไขหรือข้อจำกัดใด ๆ</Bold>
+                                </TextBlock>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </Border>
+
+                <!-- ข้อมูลผู้พัฒนาและลิงก์ซอร์สโค้ด -->
+                <Border Style="{StaticResource ObecCardBorder}" Margin="0,0,0,14">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <Border Grid.Row="0" Background="{StaticResource ObecPanelHeaderBgBrush}" BorderBrush="{StaticResource ObecBorderBrush}" BorderThickness="0,0,0,1" Padding="14,8">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Width="15" Height="15" Stretch="Uniform" Data="{StaticResource IconAdmin}" Fill="{StaticResource ObecNavyBrush}" Margin="0,0,8,0"/>
+                                <TextBlock Text="ข้อมูลผู้พัฒนาและแหล่งซอร์สโค้ดอย่างเป็นทางการ" FontWeight="Bold" FontSize="13.5" Foreground="{StaticResource ObecNavyBrush}"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Grid Grid.Row="1" Margin="16,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="175"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <TextBlock Grid.Row="0" Grid.Column="0" Text="ผู้พัฒนาหลัก (Developer):" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource ObecTextMutedBrush}" Margin="0,0,0,8"/>
+                            <TextBlock Grid.Row="0" Grid.Column="1" Text="kuromineko_dev" FontWeight="Bold" FontSize="14" Foreground="{StaticResource ObecNavyBrush}" Margin="0,0,0,8"/>
+
+                            <TextBlock Grid.Row="1" Grid.Column="0" Text="สัญญาอนุญาต (License):" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource ObecTextMutedBrush}" Margin="0,0,0,8"/>
+                            <TextBlock Grid.Row="1" Grid.Column="1" Text="MIT License — Copyright (c) 2026 kuromineko_dev" FontSize="12.5" Foreground="{StaticResource ObecTextPrimaryBrush}" Margin="0,0,0,8"/>
+
+                            <TextBlock Grid.Row="2" Grid.Column="0" Text="โปรแกรมเดสก์ท็อป (WPF):" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource ObecTextMutedBrush}" Margin="0,0,0,8"/>
+                            <TextBlock Grid.Row="2" Grid.Column="1" FontSize="12.5" Margin="0,0,0,8">
+                                <Hyperlink NavigateUri="https://github.com/kuromineko/student-test" RequestNavigate="Hyperlink_RequestNavigate" Foreground="{StaticResource ObecBlueBrush}">
+                                    https://github.com/kuromineko/student-test
+                                </Hyperlink>
+                            </TextBlock>
+
+                            <TextBlock Grid.Row="3" Grid.Column="0" Text="ระบบเว็บประกาศผลสอบ:" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource ObecTextMutedBrush}" Margin="0,0,0,8"/>
+                            <TextBlock Grid.Row="3" Grid.Column="1" FontSize="12.5" Margin="0,0,0,8">
+                                <Hyperlink NavigateUri="https://github.com/kuromineko/StudentTest-Webportal" RequestNavigate="Hyperlink_RequestNavigate" Foreground="{StaticResource ObecBlueBrush}">
+                                    https://github.com/kuromineko/StudentTest-Webportal
+                                </Hyperlink>
+                            </TextBlock>
+
+                            <TextBlock Grid.Row="4" Grid.Column="0" Text="เทคโนโลยีหลักที่ใช้:" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource ObecTextMutedBrush}"/>
+                            <TextBlock Grid.Row="4" Grid.Column="1" Text=".NET 10 (WPF x64) · SQLite · OpenCvSharp4 · ClosedXML · QRCoder" FontSize="12" Foreground="{StaticResource ObecTextMutedBrush}"/>
+                        </Grid>
+                    </Grid>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- แถบปุ่มปิดด้านล่าง -->
+        <Border Grid.Row="2" Background="#E4EBF4" BorderBrush="{StaticResource ObecBorderBrush}" BorderThickness="0,1,0,0" Padding="16,10">
+            <DockPanel>
+                <TextBlock Text="ใช้งานฟรีเต็มรูปแบบและพัฒนาต่อยอดได้โดยไม่มีเงื่อนไข" FontSize="12" FontWeight="Bold" Foreground="{StaticResource ObecNavyBrush}" VerticalAlignment="Center"/>
+                <Button DockPanel.Dock="Right" HorizontalAlignment="Right" Style="{StaticResource ObecPrimaryButton}" Width="110" Click="BtnClose_Click">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Style="{StaticResource SvgIcon16}" Data="{StaticResource IconCheck}"/>
+                        <TextBlock Text="ปิดหน้าต่าง" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>
