@@ -119,11 +119,17 @@ namespace StudentTest.Views
         {
             TxtTopBarTitle.Text = "4. รับผลสอบและส่งออกรายงาน Excel";
 
-            // ซ่อนหน้าแรก
             ViewHome.Visibility = Visibility.Collapsed;
-
-            // เรียกใช้หน้า UserControl ตัวใหม่ขึ้นมาแสดง
             MainContentArea.Content = new SummaryAndUploadControl(_activeStdbPath);
+            MainContentArea.Visibility = Visibility.Visible;
+        }
+
+        private void BtnMenuWebExport_Click(object sender, RoutedEventArgs e)
+        {
+            TxtTopBarTitle.Text = "5. ส่งออกฐานข้อมูลสำหรับเว็บ (ปลอดข้อมูลลับ)";
+
+            ViewHome.Visibility = Visibility.Collapsed;
+            MainContentArea.Content = new WebExportControl(_activeStdbPath);
             MainContentArea.Visibility = Visibility.Visible;
         }
 

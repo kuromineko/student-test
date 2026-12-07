@@ -1,0 +1,127 @@
+<UserControl x:Class="StudentTest.Views.WebExportControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Background="Transparent"
+             FontFamily="Tahoma">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- แถบแจ้งมาตรฐานความปลอดภัย -->
+        <Border Grid.Row="0" Background="#EBF5FB" BorderBrush="#AED6F1" BorderThickness="1" CornerRadius="3" Padding="14,10" Margin="0,0,0,12">
+            <StackPanel Orientation="Horizontal">
+                <Path Width="20" Height="20" Stretch="Uniform" Data="{StaticResource IconAdmin}" Fill="{StaticResource ObecNavyBrush}" Margin="0,0,12,0" VerticalAlignment="Top"/>
+                <StackPanel>
+                    <TextBlock Text="ระบบส่งออกฐานข้อมูล (.STDB) เฉพาะสำหรับอัปโหลดขึ้นเว็บตรวจสอบผลสอบ (ปลอดข้อมูลลับ 100%)" FontWeight="Bold" FontSize="13.5" Foreground="{StaticResource ObecNavyBrush}"/>
+                    <TextBlock Text="ไฟล์ที่ส่งออกจากหน้านี้จะถูกสร้างใหม่ทั้งหมด โดยตัดบัญชีผู้ดูแล (Users), ข้อมูลครู (Teachers), คลังข้อสอบ (Questions) และเฉลย (AnswerKeys) ออกทั้งหมด รวมถึงแปลงเลขบัตรประชาชนนักเรียนเป็น SHA-256 Hash ตามมาตรฐาน PDPA"
+                               FontSize="12" Foreground="{StaticResource ObecTextMutedBrush}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- ส่วนที่ 1: ส่งออกฐานข้อมูลตั้งต้นสำหรับเว็บ / รวมทุกการสอบ -->
+        <Border Grid.Row="1" Style="{StaticResource ObecCardBorder}" Margin="0,0,0,12">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <Border Grid.Row="0" Background="{StaticResource ObecPanelHeaderBgBrush}" BorderBrush="{StaticResource ObecBorderBrush}" BorderThickness="0,0,0,1" Padding="12,8">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Width="15" Height="15" Stretch="Uniform" Data="{StaticResource IconGlobe}" Fill="{StaticResource ObecNavyBrush}" Margin="0,0,8,0"/>
+                        <TextBlock Text="ส่วนที่ 1 : ส่งออกฐานข้อมูลตั้งต้นสำหรับติดตั้งเว็บ หรือส่งออกรวมทุกการสอบ" FontWeight="Bold" FontSize="13.5" Foreground="{StaticResource ObecNavyBrush}"/>
+                    </StackPanel>
+                </Border>
+
+                <Grid Grid.Row="1" Margin="14,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="14"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- การ์ด 1: DB ตั้งต้นสำหรับเว็บ (ข้อมูลโรงเรียน + รายชื่อนักเรียน) -->
+                    <Border Grid.Column="0" Background="#F8FAFC" BorderBrush="{StaticResource ObecBorderBrush}" BorderThickness="1" CornerRadius="3" Padding="14">
+                        <DockPanel>
+                            <Button x:Name="BtnExportBaseWebDb" DockPanel.Dock="Bottom" Style="{StaticResource ObecPrimaryButton}" Margin="0,12,0,0" Click="BtnExportBaseWebDb_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconDatabase}"/>
+                                    <TextBlock Text="ส่งออก DB ตั้งต้นสำหรับเว็บ (.STDB)" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                            <StackPanel>
+                                <TextBlock Text="ฐานข้อมูลตั้งต้นสำหรับเว็บ (ข้อมูลโรงเรียน + นักเรียน)" FontWeight="Bold" FontSize="13" Foreground="{StaticResource ObecNavyBrush}"/>
+                                <TextBlock x:Name="TxtBaseSummary" Text="ข้อมูลสถานศึกษา โลโก้ และรายชื่อนักเรียนทั้งหมด (ยังไม่รวมผลสอบ) เหมาะสำหรับอัปโหลดตอนตั้งค่าเว็บครั้งแรกหรืออัปเดตรายชื่อนักเรียน"
+                                           FontSize="12" Foreground="{StaticResource ObecTextMutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+
+                    <!-- การ์ด 2: DB รวมทุกการสอบ -->
+                    <Border Grid.Column="2" Background="#F8FAFC" BorderBrush="{StaticResource ObecBorderBrush}" BorderThickness="1" CornerRadius="3" Padding="14">
+                        <DockPanel>
+                            <Button x:Name="BtnExportAllProjectsWebDb" DockPanel.Dock="Bottom" Style="{StaticResource ObecPurpleButton}" Margin="0,12,0,0" Click="BtnExportAllProjectsWebDb_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconExport}"/>
+                                    <TextBlock Text="ส่งออก DB รวมทุกการสอบ (.STDB)" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                            <StackPanel>
+                                <TextBlock Text="ฐานข้อมูลรวมทุกโครงการสอบทั้งหมด (1 ไฟล์ครบ)" FontWeight="Bold" FontSize="13" Foreground="{StaticResource ObecNavyBrush}"/>
+                                <TextBlock x:Name="TxtAllProjectsSummary" Text="รวมข้อมูลโรงเรียน นักเรียน และผลคะแนนสอบของทุกโครงการสอบไว้ในไฟล์เดียว เหมาะสำหรับซิงค์ประวัติย้อนหลังขึ้นเว็บทีเดียวทั้งหมด"
+                                           FontSize="12" Foreground="{StaticResource ObecTextMutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                </Grid>
+            </Grid>
+        </Border>
+
+        <!-- ส่วนที่ 2: ส่งออก DB แยกรายโครงการสอบ (แต่ละการสอบ) -->
+        <Border Grid.Row="2" Style="{StaticResource ObecCardBorder}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <Border Grid.Row="0" Background="{StaticResource ObecPanelHeaderBgBrush}" BorderBrush="{StaticResource ObecBorderBrush}" BorderThickness="0,0,0,1" Padding="12,8">
+                    <DockPanel>
+                        <TextBlock Text="ส่วนที่ 2 : ส่งออกไฟล์ .STDB แยกรายโครงการสอบ (นำไปอัปโหลดทีละการสอบในหน้า Admin ของเว็บ)" FontWeight="Bold" FontSize="13.5" Foreground="{StaticResource ObecNavyBrush}" VerticalAlignment="Center"/>
+                        <Button Style="{StaticResource ObecSecondaryButton}" Height="28" Padding="10,2" HorizontalAlignment="Right" Click="BtnRefresh_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconRefresh}"/>
+                                <TextBlock Text="รีเฟรช" VerticalAlignment="Center" FontSize="12"/>
+                            </StackPanel>
+                        </Button>
+                    </DockPanel>
+                </Border>
+
+                <DataGrid x:Name="DgWebProjects" Grid.Row="1" Style="{StaticResource ObecDataGrid}" BorderThickness="0" MinRowHeight="42">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="รหัส" Binding="{Binding ProjectId}" Width="65"/>
+                        <DataGridTextColumn Header="ชื่อโครงการสอบ" Binding="{Binding ProjectName}" Width="*"/>
+                        <DataGridTextColumn Header="ภาคเรียน / ปี" Binding="{Binding TermDisplay}" Width="115"/>
+                        <DataGridTextColumn Header="จำนวนวิชา" Binding="{Binding SubjectCount}" Width="90"/>
+                        <DataGridTextColumn Header="ผลสอบที่พร้อมส่ง (รายการ)" Binding="{Binding ResultCount}" Width="165"/>
+                        <DataGridTemplateColumn Header="ส่งออกสำหรับเว็บ" Width="210">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <Button Style="{StaticResource ObecSuccessButton}" Height="30" Padding="10,2" Margin="4" Click="BtnExportSingleProjectWebDb_Click">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconExport}"/>
+                                            <TextBlock Text="ส่งออก DB การสอบนี้" VerticalAlignment="Center" FontSize="12"/>
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.Data.Sqlite;
 
 namespace StudentTest.Services
@@ -368,6 +371,297 @@ namespace StudentTest.Services
 
             SqliteConnection.ClearAllPools();
             return exportedSubjectCount;
+        }
+
+        private static string ComputeSha256Hex(string input)
+        {
+            byte[] bytes = SHA256.HashData(Encoding.UTF8.GetBytes(input));
+            return Convert.ToHexString(bytes).ToLowerInvariant();
+        }
+
+        public static string ComputeStudentCitizenFullHash(string studentId, string rawCitizenId)
+        {
+            string digits = new string((rawCitizenId ?? string.Empty).Where(char.IsDigit).ToArray());
+            if (string.IsNullOrEmpty(digits)) return string.Empty;
+            return ComputeSha256Hex($"ST_CID_FULL:{studentId.Trim()}:{digits}");
+        }
+
+        public static string ComputeStudentCitizenLast4Hash(string studentId, string rawCitizenId)
+        {
+            string digits = new string((rawCitizenId ?? string.Empty).Where(char.IsDigit).ToArray());
+            if (string.IsNullOrEmpty(digits)) return string.Empty;
+            string last4 = digits.Length >= 4 ? digits.Substring(digits.Length - 4) : digits;
+            return ComputeSha256Hex($"ST_CID_LAST4:{studentId.Trim()}:{last4}");
+        }
+
+        /// <summary>
+        /// ส่งออกไฟล์ .STDB เฉพาะสำหรับอัปโหลดขึ้นเว็บ (สร้างไฟล์ใหม่ทั้งหมด ไม่คัดลอกฐานข้อมูลหลัก)
+        /// - projectId > 0 : ส่งออกเฉพาะโครงการสอบที่เลือก (DB แต่ละการสอบ)
+        /// - projectId == null &amp; includeProjects == true : ส่งออกรวมทุกโครงการสอบทั้งหมดใน 1 ไฟล์
+        /// - includeProjects == false : ส่งออกเฉพาะ DB ตั้งต้นสำหรับเว็บ (ข้อมูลโรงเรียน + โลโก้ + รายชื่อนักเรียนทั้งหมด)
+        /// ไม่มีตาราง Users, Teachers, Questions, AnswerKeys และไม่เก็บเลขบัตร ปชช. แบบ Plain Text
+        /// </summary>
+        public static (int ProjectsExported, int SubjectsExported, int StudentsExported, int ResultsExported) ExportWebResultDatabase(
+            string masterDbPath,
+            string exportPath,
+            int? projectId = null,
+            bool includeProjects = true)
+        {
+            if (string.Equals(Path.GetFullPath(masterDbPath), Path.GetFullPath(exportPath), StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException("ไม่สามารถบันทึกทับไฟล์ฐานข้อมูลหลักที่กำลังใช้งานอยู่ได้");
+            }
+
+            EnsureSchema(masterDbPath);
+            SqliteConnection.ClearAllPools();
+
+            if (File.Exists(exportPath))
+            {
+                File.Delete(exportPath);
+            }
+
+            int projectsExported = 0;
+            int subjectsExported = 0;
+            int studentsExported = 0;
+            int resultsExported = 0;
+
+            using var src = new SqliteConnection($"Data Source={masterDbPath};Mode=ReadOnly");
+            src.Open();
+
+            using var dst = new SqliteConnection($"Data Source={exportPath}");
+            dst.Open();
+
+            using var transaction = dst.BeginTransaction();
+
+            string createWebSchema = @"
+                CREATE TABLE WebExportMeta (
+                    PackageType TEXT NOT NULL,
+                    FormatVersion INTEGER NOT NULL,
+                    ExportedDate TEXT NOT NULL,
+                    ProjectId INTEGER NOT NULL,
+                    SchoolId TEXT NOT NULL
+                );
+
+                CREATE TABLE MasterSchoolInfo (
+                    SchoolId TEXT PRIMARY KEY,
+                    SchoolName TEXT,
+                    SchoolType TEXT,
+                    Address TEXT,
+                    SchoolLogo BLOB
+                );
+
+                CREATE TABLE ExamProjects (
+                    ProjectId INTEGER PRIMARY KEY,
+                    ProjectName TEXT NOT NULL,
+                    AcademicYear TEXT NOT NULL,
+                    Semester TEXT NOT NULL
+                );
+
+                CREATE TABLE ExamSubjects (
+                    ProjectId INTEGER NOT NULL,
+                    SubjectCode TEXT NOT NULL,
+                    SubjectName TEXT NOT NULL,
+                    ClassLevel TEXT NOT NULL,
+                    TeacherName TEXT,
+                    TotalQuestions INTEGER
+                );
+
+                CREATE TABLE Students (
+                    StudentId TEXT PRIMARY KEY,
+                    CitizenHash TEXT NOT NULL DEFAULT '',
+                    CitizenLast4Hash TEXT NOT NULL DEFAULT '',
+                    StudentName TEXT NOT NULL,
+                    Level TEXT NOT NULL,
+                    Room TEXT NOT NULL
+                );
+
+                CREATE TABLE ExamResults (
+                    ProjectId INTEGER NOT NULL,
+                    SubjectCode TEXT NOT NULL,
+                    StudentId TEXT NOT NULL,
+                    Score REAL NOT NULL,
+                    ImportedDate TEXT
+                );";
+
+            using (var createCmd = new SqliteCommand(createWebSchema, dst, transaction))
+            {
+                createCmd.ExecuteNonQuery();
+            }
+
+            // 1. คัดลอกข้อมูลสาธารณะของโรงเรียน (MasterSchoolInfo)
+            string schoolId = string.Empty;
+            using (var cmd = new SqliteCommand("SELECT SchoolId, SchoolName, SchoolType, Address, SchoolLogo FROM MasterSchoolInfo LIMIT 1", src))
+            using (var reader = cmd.ExecuteReader())
+            {
+                if (reader.Read())
+                {
+                    schoolId = reader["SchoolId"]?.ToString() ?? string.Empty;
+                    using var ins = new SqliteCommand(
+                        "INSERT INTO MasterSchoolInfo (SchoolId, SchoolName, SchoolType, Address, SchoolLogo) VALUES (@id, @name, @type, @addr, @logo)",
+                        dst, transaction);
+                    ins.Parameters.AddWithValue("@id", schoolId);
+                    ins.Parameters.AddWithValue("@name", reader["SchoolName"] ?? DBNull.Value);
+                    ins.Parameters.AddWithValue("@type", reader["SchoolType"] ?? DBNull.Value);
+                    ins.Parameters.AddWithValue("@addr", reader["Address"] ?? DBNull.Value);
+                    ins.Parameters.AddWithValue("@logo", reader["SchoolLogo"] ?? DBNull.Value);
+                    ins.ExecuteNonQuery();
+                }
+            }
+
+            string packageType = includeProjects ? "WEB_RESULT_ONLY" : "WEB_BASE_ONLY";
+
+            // 2. เขียนลายเซ็นระบุว่าเป็นไฟล์ Web-Export ที่ปลอดภัยเท่านั้น
+            using (var metaCmd = new SqliteCommand(
+                "INSERT INTO WebExportMeta (PackageType, FormatVersion, ExportedDate, ProjectId, SchoolId) VALUES (@pkg, 1, @dt, @pid, @sid)",
+                dst, transaction))
+            {
+                metaCmd.Parameters.AddWithValue("@pkg", packageType);
+                metaCmd.Parameters.AddWithValue("@dt", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
+                metaCmd.Parameters.AddWithValue("@pid", projectId ?? 0);
+                metaCmd.Parameters.AddWithValue("@sid", schoolId);
+                metaCmd.ExecuteNonQuery();
+            }
+
+            var exportedProjectIds = new HashSet<int>();
+            var projectLevels = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var projectSubjectPairs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            if (includeProjects)
+            {
+                // 3. คัดลอกโครงการสอบ (เฉพาะ 1 โครงการ หรือทุกโครงการ)
+                string projSql = projectId.HasValue
+                    ? "SELECT ProjectId, ProjectName, AcademicYear, Semester FROM ExamProjects WHERE ProjectId = @pid"
+                    : "SELECT ProjectId, ProjectName, AcademicYear, Semester FROM ExamProjects ORDER BY ProjectId ASC";
+
+                using (var cmd = new SqliteCommand(projSql, src))
+                {
+                    if (projectId.HasValue) cmd.Parameters.AddWithValue("@pid", projectId.Value);
+                    using var reader = cmd.ExecuteReader();
+                    while (reader.Read())
+                    {
+                        int pid = Convert.ToInt32(reader["ProjectId"]);
+                        exportedProjectIds.Add(pid);
+
+                        using var ins = new SqliteCommand(
+                            "INSERT INTO ExamProjects (ProjectId, ProjectName, AcademicYear, Semester) VALUES (@pid, @name, @year, @sem)",
+                            dst, transaction);
+                        ins.Parameters.AddWithValue("@pid", pid);
+                        ins.Parameters.AddWithValue("@name", reader["ProjectName"]?.ToString() ?? string.Empty);
+                        ins.Parameters.AddWithValue("@year", reader["AcademicYear"]?.ToString() ?? string.Empty);
+                        ins.Parameters.AddWithValue("@sem", reader["Semester"]?.ToString() ?? string.Empty);
+                        ins.ExecuteNonQuery();
+                        projectsExported++;
+                    }
+                }
+
+                if (projectId.HasValue && projectsExported == 0)
+                {
+                    throw new InvalidOperationException("ไม่พบโครงการสอบที่เลือกในฐานข้อมูลหลัก");
+                }
+
+                // 4. คัดลอกรายวิชาในโครงการที่เลือก (เก็บเฉพาะชื่อครูสำหรับแสดงผล ไม่เก็บรหัส/รหัสผ่านครู)
+                string subjSql = projectId.HasValue
+                    ? "SELECT ProjectId, SubjectCode, SubjectName, ClassLevel, COALESCE(TeacherName, '') AS TeacherName, COALESCE(TotalQuestions, 0) AS TotalQuestions FROM ExamSubjects WHERE ProjectId = @pid"
+                    : "SELECT ProjectId, SubjectCode, SubjectName, ClassLevel, COALESCE(TeacherName, '') AS TeacherName, COALESCE(TotalQuestions, 0) AS TotalQuestions FROM ExamSubjects";
+
+                using (var cmd = new SqliteCommand(subjSql, src))
+                {
+                    if (projectId.HasValue) cmd.Parameters.AddWithValue("@pid", projectId.Value);
+                    using var reader = cmd.ExecuteReader();
+                    while (reader.Read())
+                    {
+                        int pid = Convert.ToInt32(reader["ProjectId"]);
+                        if (!exportedProjectIds.Contains(pid)) continue;
+
+                        string code = reader["SubjectCode"]?.ToString() ?? string.Empty;
+                        string level = reader["ClassLevel"]?.ToString() ?? string.Empty;
+                        projectLevels.Add(level);
+                        projectSubjectPairs.Add($"{pid}|{code}");
+
+                        using var ins = new SqliteCommand(
+                            "INSERT INTO ExamSubjects (ProjectId, SubjectCode, SubjectName, ClassLevel, TeacherName, TotalQuestions) VALUES (@pid, @code, @name, @lvl, @teacher, @total)",
+                            dst, transaction);
+                        ins.Parameters.AddWithValue("@pid", pid);
+                        ins.Parameters.AddWithValue("@code", code);
+                        ins.Parameters.AddWithValue("@name", reader["SubjectName"]?.ToString() ?? string.Empty);
+                        ins.Parameters.AddWithValue("@lvl", level);
+                        ins.Parameters.AddWithValue("@teacher", reader["TeacherName"]?.ToString() ?? string.Empty);
+                        ins.Parameters.AddWithValue("@total", Convert.ToInt32(reader["TotalQuestions"]));
+                        ins.ExecuteNonQuery();
+                        subjectsExported++;
+                    }
+                }
+            }
+
+            // 5. คัดลอกนักเรียน (หากส่งออกรายโครงการคัดเฉพาะระดับชั้นของโครงการนั้น หากส่งออกฐานตั้งต้น/รวมทุกโครงการคัดนักเรียนทั้งหมด) พร้อม Hash บัตร ปชช.
+            bool filterStudentsByProjectLevel = includeProjects && projectId.HasValue && projectLevels.Count > 0;
+            using (var cmd = new SqliteCommand("SELECT StudentId, COALESCE(CitizenId, '') AS CitizenId, StudentName, Level, COALESCE(Room, '') AS Room FROM Students", src))
+            using (var reader = cmd.ExecuteReader())
+            {
+                while (reader.Read())
+                {
+                    string level = reader["Level"]?.ToString() ?? string.Empty;
+                    if (filterStudentsByProjectLevel && !projectLevels.Contains(level))
+                    {
+                        continue;
+                    }
+
+                    string studentId = reader["StudentId"]?.ToString() ?? string.Empty;
+                    string rawCitizen = reader["CitizenId"]?.ToString() ?? string.Empty;
+                    if (string.IsNullOrWhiteSpace(studentId)) continue;
+
+                    using var ins = new SqliteCommand(
+                        "INSERT INTO Students (StudentId, CitizenHash, CitizenLast4Hash, StudentName, Level, Room) VALUES (@id, @hFull, @hLast4, @name, @lvl, @room)",
+                        dst, transaction);
+                    ins.Parameters.AddWithValue("@id", studentId);
+                    ins.Parameters.AddWithValue("@hFull", ComputeStudentCitizenFullHash(studentId, rawCitizen));
+                    ins.Parameters.AddWithValue("@hLast4", ComputeStudentCitizenLast4Hash(studentId, rawCitizen));
+                    ins.Parameters.AddWithValue("@name", reader["StudentName"]?.ToString() ?? string.Empty);
+                    ins.Parameters.AddWithValue("@lvl", level);
+                    ins.Parameters.AddWithValue("@room", reader["Room"]?.ToString() ?? string.Empty);
+                    ins.ExecuteNonQuery();
+                    studentsExported++;
+                }
+            }
+
+            // 6. คัดลอกผลคะแนน
+            if (includeProjects && exportedProjectIds.Count > 0)
+            {
+                string resSql = projectId.HasValue
+                    ? "SELECT ProjectId, SubjectCode, StudentId, Score, COALESCE(ImportedDate, '') AS ImportedDate FROM ExamResults WHERE ProjectId = @pid OR ProjectId = 0"
+                    : "SELECT ProjectId, SubjectCode, StudentId, Score, COALESCE(ImportedDate, '') AS ImportedDate FROM ExamResults";
+
+                int fallbackPid = projectId ?? exportedProjectIds.First();
+
+                using var cmd = new SqliteCommand(resSql, src);
+                if (projectId.HasValue) cmd.Parameters.AddWithValue("@pid", projectId.Value);
+                using var reader = cmd.ExecuteReader();
+                while (reader.Read())
+                {
+                    int rawPid = Convert.ToInt32(reader["ProjectId"]);
+                    int effectivePid = rawPid == 0 ? fallbackPid : rawPid;
+                    string code = reader["SubjectCode"]?.ToString() ?? string.Empty;
+
+                    if (!exportedProjectIds.Contains(effectivePid)) continue;
+                    if (projectSubjectPairs.Count > 0 && !projectSubjectPairs.Contains($"{effectivePid}|{code}")) continue;
+
+                    using var ins = new SqliteCommand(
+                        "INSERT INTO ExamResults (ProjectId, SubjectCode, StudentId, Score, ImportedDate) VALUES (@pid, @code, @sid, @score, @dt)",
+                        dst, transaction);
+                    ins.Parameters.AddWithValue("@pid", effectivePid);
+                    ins.Parameters.AddWithValue("@code", code);
+                    ins.Parameters.AddWithValue("@sid", reader["StudentId"]?.ToString() ?? string.Empty);
+                    ins.Parameters.AddWithValue("@score", Convert.ToDouble(reader["Score"]));
+                    ins.Parameters.AddWithValue("@dt", reader["ImportedDate"]?.ToString() ?? string.Empty);
+                    ins.ExecuteNonQuery();
+                    resultsExported++;
+                }
+            }
+
+            transaction.Commit();
+            SqliteConnection.ClearAllPools();
+
+            return (projectsExported, subjectsExported, studentsExported, resultsExported);
         }
     }
 }

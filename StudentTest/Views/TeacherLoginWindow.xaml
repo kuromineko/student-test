@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="เข้าสู่ระบบครูผู้สอน - StudentTest"
-        Height="460" Width="480"
+        Height="510" Width="490"
         WindowStartupLocation="CenterScreen"
         ResizeMode="NoResize"
         Background="{StaticResource ObecSurfaceBgBrush}"
@@ -23,8 +23,9 @@
 
         <Border Grid.Row="1" Style="{StaticResource ObecCardBorder}" Margin="18" Padding="20">
             <StackPanel VerticalAlignment="Center">
+                <!-- 1. เลือกไฟล์ .STDB -->
                 <TextBlock Text="1. เลือกไฟล์ฐานข้อมูลประจำตัวครู (.STDB):" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource ObecTextPrimaryBrush}" Margin="0,0,0,5"/>
-                <Grid Margin="0,0,0,16">
+                <Grid Margin="0,0,0,14">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
@@ -38,11 +39,48 @@
                     </Button>
                 </Grid>
 
-                <TextBlock Text="2. รหัสประจำตัวครู (TeacherCode / Username):" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource ObecTextPrimaryBrush}" Margin="0,0,0,5"/>
-                <TextBox x:Name="TxtUsername" Style="{StaticResource ObecTextBox}" Margin="0,0,0,14"/>
+                <!-- 2. ข้อมูลครูที่โหลดอัตโนมัติจากฐานข้อมูล -->
+                <TextBlock Text="2. ข้อมูลครูผู้สอน (โหลดจากไฟล์ฐานข้อมูลอัตโนมัติ):" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource ObecTextPrimaryBrush}" Margin="0,0,0,5"/>
+                <Border Background="#F4F8FD" BorderBrush="{StaticResource ObecBorderBrush}" BorderThickness="1" CornerRadius="3" Padding="12,10" Margin="0,0,0,14">
+                    <StackPanel>
+                        <!-- กรณีไฟล์มีครูมากกว่า 1 คน (เช่น ไฟล์ฐานข้อมูลรวม) ให้เลือกชื่อจากรายการได้เลย -->
+                        <StackPanel x:Name="PanelTeacherSelector" Visibility="Collapsed" Margin="0,0,0,8">
+                            <TextBlock Text="เลือกชื่อครูผู้สอน:" FontSize="11.5" FontWeight="Bold" Foreground="{StaticResource ObecNavyBrush}" Margin="0,0,0,4"/>
+                            <ComboBox x:Name="CmbTeachers" Style="{StaticResource ObecComboBox}" DisplayMemberPath="DisplayText" SelectionChanged="CmbTeachers_SelectionChanged"/>
+                        </StackPanel>
 
-                <TextBlock Text="3. รหัสผ่าน (Password):" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource ObecTextPrimaryBrush}" Margin="0,0,0,5"/>
-                <PasswordBox x:Name="TxtPassword" Style="{StaticResource ObecPasswordBox}" Margin="0,0,0,22"/>
+                        <Grid Margin="0,0,0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="125"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="รหัสประจำตัวครู :" FontSize="12.5" FontWeight="Bold" Foreground="{StaticResource ObecTextMutedBrush}"/>
+                            <TextBlock x:Name="TxtTeacherCodeDisplay" Grid.Column="1" Text="-" FontSize="13" FontWeight="Bold" Foreground="{StaticResource ObecNavyBrush}"/>
+                        </Grid>
+
+                        <Grid Margin="0,0,0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="125"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="ชื่อ-นามสกุล :" FontSize="12.5" FontWeight="Bold" Foreground="{StaticResource ObecTextMutedBrush}"/>
+                            <TextBlock x:Name="TxtTeacherNameDisplay" Grid.Column="1" Text="กรุณาเลือกไฟล์ .STDB ด้านบน" FontSize="13" FontWeight="Bold" Foreground="{StaticResource ObecTextPrimaryBrush}" TextWrapping="Wrap"/>
+                        </Grid>
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="125"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="สถานศึกษา :" FontSize="12" FontWeight="Bold" Foreground="{StaticResource ObecTextMutedBrush}"/>
+                            <TextBlock x:Name="TxtSchoolNameDisplay" Grid.Column="1" Text="-" FontSize="12" Foreground="{StaticResource ObecTextMutedBrush}" TextWrapping="Wrap"/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- 3. กรอกเฉพาะรหัสผ่าน -->
+                <TextBlock Text="3. กรอกรหัสผ่าน (Password):" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource ObecTextPrimaryBrush}" Margin="0,0,0,5"/>
+                <PasswordBox x:Name="TxtPassword" Style="{StaticResource ObecPasswordBox}" IsEnabled="False" Margin="0,0,0,20"/>
 
                 <Grid>
                     <Grid.ColumnDefinitions>
@@ -51,7 +89,7 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
 
-                    <Button x:Name="BtnLogin" Grid.Column="0" Style="{StaticResource ObecSuccessButton}" Height="40" IsDefault="True" Click="BtnLogin_Click">
+                    <Button x:Name="BtnLogin" Grid.Column="0" Style="{StaticResource ObecSuccessButton}" Height="40" IsEnabled="False" IsDefault="True" Click="BtnLogin_Click">
                         <StackPanel Orientation="Horizontal">
                             <Path Style="{StaticResource SvgIcon16}" Data="{StaticResource IconLogin}"/>
                             <TextBlock Text="เข้าสู่ระบบครูผู้สอน" VerticalAlignment="Center"/>

@@ -68,6 +68,13 @@
                                 <TextBlock Text="4. รับผลสอบ &amp; สรุปผล Excel" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
+
+                        <Button x:Name="BtnMenuWebExport" Style="{StaticResource ObecSidebarButton}" Click="BtnMenuWebExport_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Style="{StaticResource SvgIcon16}" Data="{StaticResource IconGlobe}"/>
+                                <TextBlock Text="5. ส่งออกฐานข้อมูลสำหรับเว็บ" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
                     </StackPanel>
                 </DockPanel>
             </Border>
@@ -98,43 +105,53 @@
                 <Grid Grid.Row="1" Margin="16">
                     <!-- หน้าแรกแบบปุ่มลัดขั้นตอน BookMark 2551 -->
                     <Border x:Name="ViewHome" Style="{StaticResource ObecCardBorder}" Padding="28">
-                        <StackPanel VerticalAlignment="Center" MaxWidth="760">
+                        <StackPanel VerticalAlignment="Center" MaxWidth="900">
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,8">
                                 <Path Width="28" Height="28" Stretch="Uniform" Data="{StaticResource IconSchool}" Fill="{StaticResource ObecNavyBrush}" Margin="0,0,10,0"/>
                                 <TextBlock Text="ระบบบริหารจัดการการสอบ ฝ่ายวิชาการ" FontSize="22" FontWeight="Bold" Foreground="{StaticResource ObecNavyBrush}" VerticalAlignment="Center"/>
                             </StackPanel>
-                            <TextBlock x:Name="TxtDbStatus" Text="กำลังเชื่อมต่อฐานข้อมูล..." FontSize="13" Foreground="{StaticResource ObecTextMutedBrush}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,0,0,26"/>
+                            <TextBlock x:Name="TxtDbStatus" Text="กำลังเชื่อมต่อฐานข้อมูล..." FontSize="13" Foreground="{StaticResource ObecTextMutedBrush}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,0,0,24"/>
 
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="14"/>
+                                    <ColumnDefinition Width="12"/>
                                     <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="14"/>
+                                    <ColumnDefinition Width="12"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="12"/>
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
 
-                                <Button Grid.Column="0" Style="{StaticResource ObecSecondaryButton}" Height="130" Padding="14" HorizontalContentAlignment="Stretch" Click="BtnMenuData_Click">
+                                <Button Grid.Column="0" Style="{StaticResource ObecSecondaryButton}" Height="135" Padding="12" HorizontalContentAlignment="Stretch" Click="BtnMenuData_Click">
                                     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                                        <Path Width="28" Height="28" Stretch="Uniform" Data="{StaticResource IconUsers}" Fill="{StaticResource ObecBlueBrush}" HorizontalAlignment="Center" Margin="0,0,0,10"/>
-                                        <TextBlock Text="ขั้นตอนที่ 1 : ข้อมูลพื้นฐาน" FontWeight="Bold" FontSize="13.5" Foreground="{StaticResource ObecNavyBrush}" TextAlignment="Center"/>
-                                        <TextBlock Text="เพิ่มหรือนำเข้า Excel รายวิชา ครู และนักเรียน" FontWeight="Normal" FontSize="11.5" Foreground="{StaticResource ObecTextMutedBrush}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,5,0,0"/>
+                                        <Path Width="26" Height="26" Stretch="Uniform" Data="{StaticResource IconUsers}" Fill="{StaticResource ObecBlueBrush}" HorizontalAlignment="Center" Margin="0,0,0,10"/>
+                                        <TextBlock Text="1. ข้อมูลพื้นฐาน" FontWeight="Bold" FontSize="13" Foreground="{StaticResource ObecNavyBrush}" TextAlignment="Center"/>
+                                        <TextBlock Text="เพิ่มหรือนำเข้า Excel รายวิชา ครู และนักเรียน" FontWeight="Normal" FontSize="11" Foreground="{StaticResource ObecTextMutedBrush}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,5,0,0"/>
                                     </StackPanel>
                                 </Button>
 
-                                <Button Grid.Column="2" Style="{StaticResource ObecSecondaryButton}" Height="130" Padding="14" HorizontalContentAlignment="Stretch" Click="BtnMenuExam_Click">
+                                <Button Grid.Column="2" Style="{StaticResource ObecSecondaryButton}" Height="135" Padding="12" HorizontalContentAlignment="Stretch" Click="BtnMenuExam_Click">
                                     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                                        <Path Width="28" Height="28" Stretch="Uniform" Data="{StaticResource IconClipboard}" Fill="{StaticResource ObecWarningBrush}" HorizontalAlignment="Center" Margin="0,0,0,10"/>
-                                        <TextBlock Text="ขั้นตอนที่ 2 : โครงการสอบ" FontWeight="Bold" FontSize="13.5" Foreground="{StaticResource ObecNavyBrush}" TextAlignment="Center"/>
-                                        <TextBlock Text="กำหนดวิชาสอบและส่งออก .STDB แยก 1 ไฟล์ต่อครู 1 คน" FontWeight="Normal" FontSize="11.5" Foreground="{StaticResource ObecTextMutedBrush}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,5,0,0"/>
+                                        <Path Width="26" Height="26" Stretch="Uniform" Data="{StaticResource IconClipboard}" Fill="{StaticResource ObecWarningBrush}" HorizontalAlignment="Center" Margin="0,0,0,10"/>
+                                        <TextBlock Text="2. โครงการสอบ" FontWeight="Bold" FontSize="13" Foreground="{StaticResource ObecNavyBrush}" TextAlignment="Center"/>
+                                        <TextBlock Text="จัดรายวิชาและส่งออก .STDB แยก 1 ไฟล์ต่อครู 1 คน" FontWeight="Normal" FontSize="11" Foreground="{StaticResource ObecTextMutedBrush}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,5,0,0"/>
                                     </StackPanel>
                                 </Button>
 
-                                <Button Grid.Column="4" Style="{StaticResource ObecSecondaryButton}" Height="130" Padding="14" HorizontalContentAlignment="Stretch" Click="BtnUpload_Click">
+                                <Button Grid.Column="4" Style="{StaticResource ObecSecondaryButton}" Height="135" Padding="12" HorizontalContentAlignment="Stretch" Click="BtnUpload_Click">
                                     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                                        <Path Width="28" Height="28" Stretch="Uniform" Data="{StaticResource IconChart}" Fill="{StaticResource ObecSuccessBrush}" HorizontalAlignment="Center" Margin="0,0,0,10"/>
-                                        <TextBlock Text="ขั้นตอนที่ 3 : สรุปผลสอบ" FontWeight="Bold" FontSize="13.5" Foreground="{StaticResource ObecNavyBrush}" TextAlignment="Center"/>
-                                        <TextBlock Text="รับไฟล์ .STDB กลับจากครูและส่งออก Excel รวมทุกวิชา" FontWeight="Normal" FontSize="11.5" Foreground="{StaticResource ObecTextMutedBrush}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,5,0,0"/>
+                                        <Path Width="26" Height="26" Stretch="Uniform" Data="{StaticResource IconChart}" Fill="{StaticResource ObecSuccessBrush}" HorizontalAlignment="Center" Margin="0,0,0,10"/>
+                                        <TextBlock Text="3. รับผล &amp; Excel" FontWeight="Bold" FontSize="13" Foreground="{StaticResource ObecNavyBrush}" TextAlignment="Center"/>
+                                        <TextBlock Text="นำเข้าผลสอบจากครูและส่งออกรายงาน Excel" FontWeight="Normal" FontSize="11" Foreground="{StaticResource ObecTextMutedBrush}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,5,0,0"/>
+                                    </StackPanel>
+                                </Button>
+
+                                <Button Grid.Column="6" Style="{StaticResource ObecSecondaryButton}" Height="135" Padding="12" HorizontalContentAlignment="Stretch" Click="BtnMenuWebExport_Click">
+                                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                        <Path Width="26" Height="26" Stretch="Uniform" Data="{StaticResource IconGlobe}" Fill="{StaticResource ObecPurpleBrush}" HorizontalAlignment="Center" Margin="0,0,0,10"/>
+                                        <TextBlock Text="4. ส่งออกขึ้นเว็บ" FontWeight="Bold" FontSize="13" Foreground="{StaticResource ObecNavyBrush}" TextAlignment="Center"/>
+                                        <TextBlock Text="สร้างไฟล์ .STDB ปลอดข้อมูลลับสำหรับเว็บโรงเรียน" FontWeight="Normal" FontSize="11" Foreground="{StaticResource ObecTextMutedBrush}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,5,0,0"/>
                                     </StackPanel>
                                 </Button>
                             </Grid>
