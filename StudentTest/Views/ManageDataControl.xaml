@@ -1,100 +1,185 @@
 ﻿<UserControl x:Class="StudentTest.Views.ManageDataControl"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             Background="White">
-    <Grid>
-        <TabControl Margin="10" Background="Transparent" BorderThickness="0,1,0,0">
+             Background="Transparent"
+             FontFamily="Tahoma">
+    <Border Style="{StaticResource ObecCardBorder}" Padding="12">
+        <TabControl Background="Transparent" BorderBrush="{StaticResource ObecBorderBrush}" BorderThickness="1">
             <!-- แท็บที่ 1: รายวิชา -->
-            <TabItem Header="📚 ข้อมูลรายวิชา" FontSize="14" FontWeight="Bold">
-                <Grid Margin="0,10,0,0">
+            <TabItem FontSize="13" FontWeight="Bold">
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal" Margin="4,2">
+                        <Path Width="14" Height="14" Stretch="Uniform" Data="{StaticResource IconBook}" Fill="{StaticResource ObecNavyBrush}" Margin="0,0,6,0"/>
+                        <TextBlock Text="1. ข้อมูลรายวิชา" Foreground="{StaticResource ObecNavyBrush}"/>
+                    </StackPanel>
+                </TabItem.Header>
+                <Grid Margin="10">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
 
-                    <!-- แถบปุ่มจัดการวิชา -->
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                        <Button x:Name="BtnAddSubject" Content="+ เพิ่มวิชา" Width="100" Height="35" Background="#27AE60" Foreground="White" FontWeight="Bold" Click="BtnAddSubject_Click"/>
-                        <Button x:Name="BtnEditSubject" Content="✏️ แก้ไข" Width="70" Height="35" Margin="10,0,0,0" Background="#F39C12" Foreground="White" Click="BtnEditSubject_Click"/>
-                        <Button x:Name="BtnDeleteSubject" Content="🗑️ ลบ" Width="70" Height="35" Margin="10,0,0,0" Background="#C0392B" Foreground="White" Click="BtnDeleteSubject_Click"/>
+                    <WrapPanel Grid.Row="0" Margin="0,0,0,10">
+                        <Button x:Name="BtnAddSubject" Style="{StaticResource ObecSuccessButton}" Margin="0,0,8,4" Click="BtnAddSubject_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconPlus}"/>
+                                <TextBlock Text="เพิ่มวิชา" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="BtnEditSubject" Style="{StaticResource ObecWarningButton}" Margin="0,0,8,4" Click="BtnEditSubject_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconEdit}"/>
+                                <TextBlock Text="แก้ไข" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="BtnDeleteSubject" Style="{StaticResource ObecDangerButton}" Margin="0,0,22,4" Click="BtnDeleteSubject_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconDelete}"/>
+                                <TextBlock Text="ลบ" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
 
-                        <!-- ปุ่ม Excel วิชา -->
-                        <Button x:Name="BtnTemplateSubject" Content="📥 โหลดเทมเพลต" Width="110" Height="35" Margin="30,0,0,0" Background="#2980B9" Foreground="White" Click="BtnTemplateSubject_Click"/>
-                        <Button x:Name="BtnImportSubject" Content="📤 นำเข้าจาก Excel" Width="120" Height="35" Margin="10,0,0,0" Background="#8E44AD" Foreground="White" FontWeight="Bold" Click="BtnImportSubject_Click"/>
-                    </StackPanel>
+                        <Button x:Name="BtnTemplateSubject" Style="{StaticResource ObecPrimaryButton}" Margin="0,0,8,4" Click="BtnTemplateSubject_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconDownload}"/>
+                                <TextBlock Text="โหลดเทมเพลต Excel" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="BtnImportSubject" Style="{StaticResource ObecPurpleButton}" Margin="0,0,0,4" Click="BtnImportSubject_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconUpload}"/>
+                                <TextBlock Text="นำเข้าจาก Excel" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                    </WrapPanel>
 
-                    <DataGrid x:Name="DgSubjects" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single">
+                    <DataGrid x:Name="DgSubjects" Grid.Row="1" Style="{StaticResource ObecDataGrid}">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="รหัสวิชา" Binding="{Binding SubjectCode}" Width="100"/>
+                            <DataGridTextColumn Header="รหัสวิชา" Binding="{Binding SubjectCode}" Width="120"/>
                             <DataGridTextColumn Header="ชื่อรายวิชา" Binding="{Binding SubjectName}" Width="*"/>
-                            <DataGridTextColumn Header="ระดับชั้น" Binding="{Binding Level}" Width="100"/>
+                            <DataGridTextColumn Header="ระดับชั้น" Binding="{Binding Level}" Width="120"/>
                         </DataGrid.Columns>
                     </DataGrid>
                 </Grid>
             </TabItem>
 
             <!-- แท็บที่ 2: ครูผู้สอน -->
-            <TabItem Header="👨‍🏫 ข้อมูลครูผู้สอน" FontSize="14" FontWeight="Bold">
-                <Grid Margin="0,10,0,0">
+            <TabItem FontSize="13" FontWeight="Bold">
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal" Margin="4,2">
+                        <Path Width="14" Height="14" Stretch="Uniform" Data="{StaticResource IconTeacher}" Fill="{StaticResource ObecNavyBrush}" Margin="0,0,6,0"/>
+                        <TextBlock Text="2. ข้อมูลครูผู้สอน" Foreground="{StaticResource ObecNavyBrush}"/>
+                    </StackPanel>
+                </TabItem.Header>
+                <Grid Margin="10">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
 
-                    <!-- แถบปุ่มจัดการครู -->
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                        <Button x:Name="BtnAddTeacher" Content="+ เพิ่มครูผู้สอน" Width="120" Height="35" Background="#27AE60" Foreground="White" FontWeight="Bold" Click="BtnAddTeacher_Click"/>
-                        <Button x:Name="BtnEditTeacher" Content="✏️ แก้ไข" Width="70" Height="35" Margin="10,0,0,0" Background="#F39C12" Foreground="White" Click="BtnEditTeacher_Click"/>
-                        <Button x:Name="BtnDeleteTeacher" Content="🗑️ ลบ" Width="70" Height="35" Margin="10,0,0,0" Background="#C0392B" Foreground="White" Click="BtnDeleteTeacher_Click"/>
+                    <WrapPanel Grid.Row="0" Margin="0,0,0,10">
+                        <Button x:Name="BtnAddTeacher" Style="{StaticResource ObecSuccessButton}" Margin="0,0,8,4" Click="BtnAddTeacher_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconPlus}"/>
+                                <TextBlock Text="เพิ่มครูผู้สอน" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="BtnEditTeacher" Style="{StaticResource ObecWarningButton}" Margin="0,0,8,4" Click="BtnEditTeacher_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconEdit}"/>
+                                <TextBlock Text="แก้ไข" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="BtnDeleteTeacher" Style="{StaticResource ObecDangerButton}" Margin="0,0,22,4" Click="BtnDeleteTeacher_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconDelete}"/>
+                                <TextBlock Text="ลบ" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
 
-                        <!-- ปุ่ม Excel ครู -->
-                        <Button x:Name="BtnTemplateTeacher" Content="📥 โหลดเทมเพลต" Width="110" Height="35" Margin="30,0,0,0" Background="#2980B9" Foreground="White" Click="BtnTemplateTeacher_Click"/>
-                        <Button x:Name="BtnImportTeacher" Content="📤 นำเข้าจาก Excel" Width="120" Height="35" Margin="10,0,0,0" Background="#8E44AD" Foreground="White" FontWeight="Bold" Click="BtnImportTeacher_Click"/>
-                    </StackPanel>
+                        <Button x:Name="BtnTemplateTeacher" Style="{StaticResource ObecPrimaryButton}" Margin="0,0,8,4" Click="BtnTemplateTeacher_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconDownload}"/>
+                                <TextBlock Text="โหลดเทมเพลต Excel" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="BtnImportTeacher" Style="{StaticResource ObecPurpleButton}" Margin="0,0,0,4" Click="BtnImportTeacher_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconUpload}"/>
+                                <TextBlock Text="นำเข้าจาก Excel" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                    </WrapPanel>
 
-                    <!-- ตารางแสดงข้อมูลครู -->
-                    <DataGrid x:Name="DgTeachers" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single">
+                    <DataGrid x:Name="DgTeachers" Grid.Row="1" Style="{StaticResource ObecDataGrid}">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="รหัสประจำตัว (Username)" Binding="{Binding TeacherId}" Width="160"/>
+                            <DataGridTextColumn Header="รหัสประจำตัว (Username)" Binding="{Binding TeacherId}" Width="180"/>
                             <DataGridTextColumn Header="ชื่อ-นามสกุล" Binding="{Binding TeacherName}" Width="*"/>
-                            <!-- แสดงรหัสผ่านให้แอดมินเห็นเพื่อช่วยครูรีเซ็ต/เตือนความจำได้ -->
-                            <DataGridTextColumn Header="รหัสผ่าน" Binding="{Binding Password}" Width="150"/>
+                            <DataGridTextColumn Header="สถานะรหัสผ่าน" Binding="{Binding PasswordDisplay}" Width="180"/>
                         </DataGrid.Columns>
                     </DataGrid>
                 </Grid>
             </TabItem>
 
             <!-- แท็บที่ 3: นักเรียน -->
-            <TabItem Header="🎓 ข้อมูลนักเรียน" FontSize="14" FontWeight="Bold">
-                <Grid Margin="0,10,0,0">
+            <TabItem FontSize="13" FontWeight="Bold">
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal" Margin="4,2">
+                        <Path Width="14" Height="14" Stretch="Uniform" Data="{StaticResource IconSchool}" Fill="{StaticResource ObecNavyBrush}" Margin="0,0,6,0"/>
+                        <TextBlock Text="3. ข้อมูลนักเรียน" Foreground="{StaticResource ObecNavyBrush}"/>
+                    </StackPanel>
+                </TabItem.Header>
+                <Grid Margin="10">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
 
-                    <!-- แถบปุ่มจัดการนักเรียน (เพิ่มปุ่ม Excel แล้ว) -->
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                        <Button x:Name="BtnAddStudent" Content="+ เพิ่มนักเรียน" Width="100" Height="35" Background="#27AE60" Foreground="White" FontWeight="Bold" Click="BtnAddStudent_Click"/>
-                        <Button x:Name="BtnEditStudent" Content="✏️ แก้ไข" Width="70" Height="35" Margin="10,0,0,0" Background="#F39C12" Foreground="White" Click="BtnEditStudent_Click"/>
-                        <Button x:Name="BtnDeleteStudent" Content="🗑️ ลบ" Width="70" Height="35" Margin="10,0,0,0" Background="#C0392B" Foreground="White" Click="BtnDeleteStudent_Click"/>
+                    <WrapPanel Grid.Row="0" Margin="0,0,0,10">
+                        <Button x:Name="BtnAddStudent" Style="{StaticResource ObecSuccessButton}" Margin="0,0,8,4" Click="BtnAddStudent_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconPlus}"/>
+                                <TextBlock Text="เพิ่มนักเรียน" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="BtnEditStudent" Style="{StaticResource ObecWarningButton}" Margin="0,0,8,4" Click="BtnEditStudent_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconEdit}"/>
+                                <TextBlock Text="แก้ไข" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="BtnDeleteStudent" Style="{StaticResource ObecDangerButton}" Margin="0,0,22,4" Click="BtnDeleteStudent_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconDelete}"/>
+                                <TextBlock Text="ลบ" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
 
-                        <!-- ปุ่มจัดการ Excel (เพิ่มใหม่) -->
-                        <Button x:Name="BtnTemplateStudent" Content="📥 โหลดเทมเพลต" Width="110" Height="35" Margin="30,0,0,0" Background="#2980B9" Foreground="White" Click="BtnTemplateStudent_Click"/>
-                        <Button x:Name="BtnImportStudent" Content="📤 นำเข้าจาก Excel" Width="120" Height="35" Margin="10,0,0,0" Background="#8E44AD" Foreground="White" FontWeight="Bold" Click="BtnImportStudent_Click"/>
-                    </StackPanel>
+                        <Button x:Name="BtnTemplateStudent" Style="{StaticResource ObecPrimaryButton}" Margin="0,0,8,4" Click="BtnTemplateStudent_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconDownload}"/>
+                                <TextBlock Text="โหลดเทมเพลต Excel" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="BtnImportStudent" Style="{StaticResource ObecPurpleButton}" Margin="0,0,0,4" Click="BtnImportStudent_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconUpload}"/>
+                                <TextBlock Text="นำเข้าจาก Excel" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                    </WrapPanel>
 
-                    <!-- ตารางแสดงข้อมูลนักเรียน -->
-                    <DataGrid x:Name="DgStudents" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single">
+                    <DataGrid x:Name="DgStudents" Grid.Row="1" Style="{StaticResource ObecDataGrid}">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="เลขบัตร ปชช." Binding="{Binding CitizenId}" Width="130"/>
+                            <DataGridTextColumn Header="เลขบัตร ปชช." Binding="{Binding CitizenId}" Width="140"/>
                             <DataGridTextColumn Header="รหัสนักเรียน" Binding="{Binding StudentId}" Width="120"/>
                             <DataGridTextColumn Header="ชื่อ-นามสกุล" Binding="{Binding StudentName}" Width="*"/>
                             <DataGridTextColumn Header="ระดับชั้น" Binding="{Binding Level}" Width="100"/>
-                            <DataGridTextColumn Header="ห้อง" Binding="{Binding Room}" Width="100"/>
+                            <DataGridTextColumn Header="ห้อง" Binding="{Binding Room}" Width="80"/>
                         </DataGrid.Columns>
                     </DataGrid>
                 </Grid>
             </TabItem>
         </TabControl>
-    </Grid>
+    </Border>
 </UserControl>

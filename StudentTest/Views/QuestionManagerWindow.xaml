@@ -1,80 +1,126 @@
 ﻿<Window x:Class="StudentTest.Views.QuestionManagerWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="จัดการข้อสอบ - StudentTest" Height="768" Width="1024"
-        WindowStartupLocation="CenterScreen" Background="#ECF0F1">
-    <Grid Margin="20">
-        <Grid.ColumnDefinitions>
+        Title="คลังข้อสอบ - StudentTest" Height="768" Width="1060"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource ObecSurfaceBgBrush}" FontFamily="Tahoma">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Background="{StaticResource ObecNavyBrush}" BorderBrush="{StaticResource ObecGoldBrush}" BorderThickness="0,0,0,3" Padding="16,12">
+            <StackPanel Orientation="Horizontal">
+                <Path Width="20" Height="20" Stretch="Uniform" Data="{StaticResource IconEdit}" Fill="White" Margin="0,0,10,0"/>
+                <TextBlock x:Name="TxtSubjectInfo" Text="ข้อสอบวิชา: ..." FontSize="15.5" FontWeight="Bold" Foreground="White" VerticalAlignment="Center"/>
+            </StackPanel>
+        </Border>
+
+        <Grid Grid.Row="1" Margin="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="2*"/>
+                <ColumnDefinition Width="14"/>
+                <ColumnDefinition Width="3*"/>
+            </Grid.ColumnDefinitions>
+
             <!-- ฝั่งซ้าย: รายการข้อสอบ -->
-            <ColumnDefinition Width="2*"/>
-            <!-- ฝั่งขวา: ฟอร์มแก้ไขข้อสอบ -->
-            <ColumnDefinition Width="3*"/>
-        </Grid.ColumnDefinitions>
+            <Border Grid.Column="0" Style="{StaticResource ObecCardBorder}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <Border Grid.Row="0" Background="{StaticResource ObecPanelHeaderBgBrush}" BorderBrush="{StaticResource ObecBorderBrush}" BorderThickness="0,0,0,1" Padding="12,8">
+                        <TextBlock Text="รายการข้อสอบในคลัง" FontWeight="Bold" FontSize="13.5" Foreground="{StaticResource ObecNavyBrush}"/>
+                    </Border>
 
-        <!-- ฝั่งซ้าย: รายการข้อสอบ -->
-        <Border Grid.Column="0" Background="White" CornerRadius="8" Padding="15" Margin="0,0,10,0">
-            <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="*"/>
-                </Grid.RowDefinitions>
+                    <DataGrid x:Name="DgQuestions" Grid.Row="1" Style="{StaticResource ObecDataGrid}" BorderThickness="0" SelectionChanged="DgQuestions_SelectionChanged">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="ข้อที่" Binding="{Binding QuestionNo}" Width="55"/>
+                            <DataGridTextColumn Header="โจทย์คำถาม" Binding="{Binding QuestionText}" Width="*"/>
+                            <DataGridTextColumn Header="เฉลย" Binding="{Binding CorrectAnswer}" Width="55"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </Border>
 
-                <TextBlock x:Name="TxtSubjectInfo" Text="ข้อสอบวิชา: ..." FontSize="16" FontWeight="Bold" Foreground="#2C3E50" Margin="0,0,0,10"/>
+            <!-- ฝั่งขวา: ฟอร์มเพิ่ม/แก้ไขข้อสอบ -->
+            <Border Grid.Column="2" Style="{StaticResource ObecCardBorder}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <Border Grid.Row="0" Background="{StaticResource ObecPanelHeaderBgBrush}" BorderBrush="{StaticResource ObecBorderBrush}" BorderThickness="0,0,0,1" Padding="12,8">
+                        <TextBlock Text="เพิ่ม / แก้ไขรายละเอียดข้อสอบ" FontWeight="Bold" FontSize="13.5" Foreground="{StaticResource ObecNavyBrush}"/>
+                    </Border>
 
-                <DataGrid x:Name="DgQuestions" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True" 
-                          SelectionMode="Single" Background="White" RowHeight="35" SelectionChanged="DgQuestions_SelectionChanged">
-                    <DataGrid.Columns>
-                        <DataGridTextColumn Header="ข้อที่" Binding="{Binding QuestionNo}" Width="50"/>
-                        <DataGridTextColumn Header="โจทย์คำถาม (ย่อ)" Binding="{Binding QuestionText}" Width="*"/>
-                    </DataGrid.Columns>
-                </DataGrid>
-            </Grid>
-        </Border>
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="16">
+                        <StackPanel>
+                            <TextBlock Text="ข้อที่:" FontWeight="Bold" FontSize="12" Foreground="{StaticResource ObecTextPrimaryBrush}"/>
+                            <TextBox x:Name="TxtQuestionNo" Style="{StaticResource ObecTextBox}" Width="90" HorizontalAlignment="Left" Margin="0,4,0,12"/>
 
-        <!-- ฝั่งขวา: ฟอร์มเพิ่ม/แก้ไข (ใส่ ScrollViewer เผื่อจอเล็กแล้วข้อมูลล้น) -->
-        <Border Grid.Column="1" Background="White" CornerRadius="8" Padding="20" Margin="10,0,0,0">
-            <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,10,0">
-                <StackPanel>
-                    <TextBlock Text="✏️ เพิ่ม/แก้ไข ข้อสอบ" FontSize="20" FontWeight="Bold" Foreground="#2980B9" Margin="0,0,0,20"/>
+                            <TextBlock Text="โจทย์คำถาม:" FontWeight="Bold" FontSize="12" Foreground="{StaticResource ObecTextPrimaryBrush}"/>
+                            <TextBox x:Name="TxtQuestionText" Style="{StaticResource ObecTextBox}" Height="80" TextWrapping="Wrap" AcceptsReturn="True" VerticalContentAlignment="Top" Padding="8,6" Margin="0,4,0,12"/>
 
-                    <TextBlock Text="ข้อที่:" FontWeight="Bold" Foreground="#34495E"/>
-                    <TextBox x:Name="TxtQuestionNo" Width="80" HorizontalAlignment="Left" Height="30" Padding="5" Margin="0,5,0,15"/>
+                            <TextBlock Text="รูปภาพประกอบ (ถ้ามี - ฝังลงไฟล์ .STDB อัตโนมัติ):" FontWeight="Bold" FontSize="12" Foreground="{StaticResource ObecTextPrimaryBrush}"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,4,0,6">
+                                <Button Style="{StaticResource ObecPrimaryButton}" Height="30" Click="BtnBrowseImage_Click">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconImage}"/>
+                                        <TextBlock Text="เลือกรูปภาพ" VerticalAlignment="Center" FontSize="12"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button Style="{StaticResource ObecDangerButton}" Height="30" Margin="6,0,0,0" Click="BtnClearImage_Click">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconClose}"/>
+                                        <TextBlock Text="ลบรูป" VerticalAlignment="Center" FontSize="12"/>
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                            <TextBox x:Name="TxtImagePath" Style="{StaticResource ObecTextBox}" IsReadOnly="True" Height="28" Background="#F4F7FA" Foreground="{StaticResource ObecTextMutedBrush}" Margin="0,0,0,6"/>
+                            <Image x:Name="ImgPreview" MaxHeight="120" HorizontalAlignment="Left" Margin="0,0,0,12" Stretch="Uniform"/>
 
-                    <TextBlock Text="โจทย์คำถาม:" FontWeight="Bold" Foreground="#34495E"/>
-                    <TextBox x:Name="TxtQuestionText" Height="80" TextWrapping="Wrap" AcceptsReturn="True" Padding="5" Margin="0,5,0,15"/>
+                            <TextBlock Text="ตัวเลือกที่ 1 (ก.):" FontWeight="Bold" FontSize="12" Foreground="{StaticResource ObecTextPrimaryBrush}"/>
+                            <TextBox x:Name="TxtChoice1" Style="{StaticResource ObecTextBox}" Margin="0,4,0,10"/>
 
-                    <!-- 🌟 ส่วนที่เพิ่มเข้ามา: จัดการรูปภาพ -->
-                    <TextBlock Text="รูปภาพประกอบ (ถ้ามี):" FontWeight="Bold" Foreground="#34495E"/>
-                    <StackPanel Orientation="Horizontal" Margin="0,5,0,5">
-                        <Button Content="📁 เลือกรูปภาพ" Width="100" Height="30" Background="#3498DB" Foreground="White" FontWeight="Bold" BorderThickness="0" Click="BtnBrowseImage_Click"/>
-                        <Button Content="❌ ลบรูป" Width="80" Height="30" Background="#E74C3C" Foreground="White" FontWeight="Bold" BorderThickness="0" Margin="5,0,0,0" Click="BtnClearImage_Click"/>
-                    </StackPanel>
-                    <TextBox x:Name="TxtImagePath" IsReadOnly="True" Height="25" Background="#ECF0F1" Foreground="Gray" Margin="0,0,0,5"/>
-                    <Image x:Name="ImgPreview" MaxHeight="120" HorizontalAlignment="Left" Margin="0,0,0,15" Stretch="Uniform"/>
+                            <TextBlock Text="ตัวเลือกที่ 2 (ข.):" FontWeight="Bold" FontSize="12" Foreground="{StaticResource ObecTextPrimaryBrush}"/>
+                            <TextBox x:Name="TxtChoice2" Style="{StaticResource ObecTextBox}" Margin="0,4,0,10"/>
 
-                    <TextBlock Text="ตัวเลือกที่ 1:" FontWeight="Bold" Foreground="#34495E"/>
-                    <TextBox x:Name="TxtChoice1" Height="30" Padding="5" Margin="0,5,0,10"/>
+                            <TextBlock Text="ตัวเลือกที่ 3 (ค.):" FontWeight="Bold" FontSize="12" Foreground="{StaticResource ObecTextPrimaryBrush}"/>
+                            <TextBox x:Name="TxtChoice3" Style="{StaticResource ObecTextBox}" Margin="0,4,0,10"/>
 
-                    <TextBlock Text="ตัวเลือกที่ 2:" FontWeight="Bold" Foreground="#34495E"/>
-                    <TextBox x:Name="TxtChoice2" Height="30" Padding="5" Margin="0,5,0,10"/>
+                            <TextBlock Text="ตัวเลือกที่ 4 (ง.):" FontWeight="Bold" FontSize="12" Foreground="{StaticResource ObecTextPrimaryBrush}"/>
+                            <TextBox x:Name="TxtChoice4" Style="{StaticResource ObecTextBox}" Margin="0,4,0,12"/>
 
-                    <TextBlock Text="ตัวเลือกที่ 3:" FontWeight="Bold" Foreground="#34495E"/>
-                    <TextBox x:Name="TxtChoice3" Height="30" Padding="5" Margin="0,5,0,10"/>
+                            <TextBlock Text="เฉลยข้อที่ถูกต้อง (ระบุตัวเลข 1-4):" FontWeight="Bold" FontSize="12" Foreground="{StaticResource ObecSuccessBrush}"/>
+                            <TextBox x:Name="TxtCorrectAnswer" Style="{StaticResource ObecTextBox}" Width="90" HorizontalAlignment="Left" Margin="0,4,0,20"/>
 
-                    <TextBlock Text="ตัวเลือกที่ 4:" FontWeight="Bold" Foreground="#34495E"/>
-                    <TextBox x:Name="TxtChoice4" Height="30" Padding="5" Margin="0,5,0,15"/>
-
-                    <TextBlock Text="เฉลยข้อที่ถูกต้อง (1-4):" FontWeight="Bold" Foreground="#27AE60"/>
-                    <TextBox x:Name="TxtCorrectAnswer" Width="80" HorizontalAlignment="Left" Height="30" Padding="5" Margin="0,5,0,25"/>
-
-                    <!-- ปุ่มจัดการ -->
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                        <Button Content="เคลียร์ฟอร์ม" Width="100" Height="40" Background="#95A5A6" Foreground="White" FontWeight="Bold" BorderThickness="0" Margin="0,0,10,0" Click="BtnClear_Click"/>
-                        <Button Content="🗑️ ลบข้อนี้" Width="100" Height="40" Background="#E74C3C" Foreground="White" FontWeight="Bold" BorderThickness="0" Margin="0,0,10,0" Click="BtnDelete_Click"/>
-                        <Button Content="💾 บันทึกข้อสอบ" Width="130" Height="40" Background="#27AE60" Foreground="White" FontWeight="Bold" BorderThickness="0" Click="BtnSave_Click"/>
-                    </StackPanel>
-                </StackPanel>
-            </ScrollViewer>
-        </Border>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <Button Style="{StaticResource ObecSecondaryButton}" Margin="0,0,8,0" Click="BtnClear_Click">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconRefresh}"/>
+                                        <TextBlock Text="เคลียร์ฟอร์ม" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button Style="{StaticResource ObecDangerButton}" Margin="0,0,8,0" Click="BtnDelete_Click">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconDelete}"/>
+                                        <TextBlock Text="ลบข้อนี้" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button Style="{StaticResource ObecSuccessButton}" Click="BtnSave_Click">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconSave}"/>
+                                        <TextBlock Text="บันทึกข้อสอบ" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </Grid>
     </Grid>
 </Window>

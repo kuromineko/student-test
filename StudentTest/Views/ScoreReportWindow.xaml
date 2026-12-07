@@ -1,38 +1,51 @@
 ﻿<Window x:Class="StudentTest.Views.ScoreReportWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="พิมพ์รายงานสรุปผลคะแนน - StudentTest" Height="768" Width="1024"
-        WindowStartupLocation="CenterScreen" Background="#ECF0F1">
+        Title="พิมพ์รายงานสรุปผลคะแนน - StudentTest" Height="768" Width="1080"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource ObecSurfaceBgBrush}" FontFamily="Tahoma">
     <Grid>
         <Grid.ColumnDefinitions>
-            <!-- แผงควบคุมด้านซ้าย -->
-            <ColumnDefinition Width="320"/>
-            <!-- พื้นที่พรีวิวกระดาษด้านขวา -->
+            <ColumnDefinition Width="330"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
 
-        <!-- ================= ฝั่งซ้าย: แผงควบคุม ================= -->
-        <Border Grid.Column="0" Background="White" BorderBrush="#D0D3D4" BorderThickness="0,0,1,0" Padding="20">
-            <StackPanel>
-                <TextBlock Text="📊 รายงานผลคะแนน" FontSize="20" FontWeight="Bold" Foreground="#2C3E50" Margin="0,0,0,20"/>
+        <Border Grid.Column="0" Background="White" BorderBrush="{StaticResource ObecBorderBrush}" BorderThickness="0,0,1,0">
+            <DockPanel>
+                <Border DockPanel.Dock="Top" Background="{StaticResource ObecNavyBrush}" BorderBrush="{StaticResource ObecGoldBrush}" BorderThickness="0,0,0,3" Padding="14,12">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Width="18" Height="18" Stretch="Uniform" Data="{StaticResource IconChart}" Fill="White" Margin="0,0,8,0"/>
+                        <TextBlock Text="ตั้งค่ารายงานสรุปผลคะแนน" FontSize="15" FontWeight="Bold" Foreground="White" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Border>
 
-                <TextBlock Text="ชื่อโรงเรียน (ส่วนหัวกระดาษ):" FontWeight="Bold" Foreground="#34495E" Margin="0,0,0,5"/>
-                <TextBox x:Name="TxtSchoolName" Height="35" Padding="5" Margin="0,0,0,15" FontSize="14"/>
+                <StackPanel Margin="16">
+                    <TextBlock Text="ชื่อสถานศึกษา (ส่วนหัวกระดาษ):" FontWeight="Bold" FontSize="12" Foreground="{StaticResource ObecTextPrimaryBrush}" Margin="0,0,0,4"/>
+                    <TextBox x:Name="TxtSchoolName" Style="{StaticResource ObecTextBox}" Margin="0,0,0,14"/>
 
-                <TextBlock Text="ชื่อการสอบ:" FontWeight="Bold" Foreground="#34495E" Margin="0,0,0,5"/>
-                <TextBox x:Name="TxtExamName" Height="35" Padding="5" Margin="0,0,0,15" Text="รายงานสรุปผลคะแนนสอบกลางภาคเรียนที่ 1/2569" FontSize="14"/>
+                    <TextBlock Text="ชื่อการสอบ:" FontWeight="Bold" FontSize="12" Foreground="{StaticResource ObecTextPrimaryBrush}" Margin="0,0,0,4"/>
+                    <TextBox x:Name="TxtExamName" Style="{StaticResource ObecTextBox}" Margin="0,0,0,14" Text="รายงานสรุปผลคะแนนสอบกลางภาคเรียนที่ 1/2569"/>
 
-                <TextBlock Text="ชื่อครูผู้สอน / ผู้ประเมิน:" FontWeight="Bold" Foreground="#34495E" Margin="0,0,0,5"/>
-                <TextBox x:Name="TxtTeacherName" Height="35" Padding="5" Margin="0,0,0,25" FontSize="14"/>
+                    <TextBlock Text="ชื่อครูผู้สอน / ผู้ประเมิน:" FontWeight="Bold" FontSize="12" Foreground="{StaticResource ObecTextPrimaryBrush}" Margin="0,0,0,4"/>
+                    <TextBox x:Name="TxtTeacherName" Style="{StaticResource ObecTextBox}" Margin="0,0,0,22"/>
 
-                <!-- ปุ่มอัปเดตและพิมพ์ -->
-                <Button x:Name="BtnUpdatePreview" Content="🔄 อัปเดตพรีวิว" Height="45" Background="#2980B9" Foreground="White" FontWeight="Bold" FontSize="14" BorderThickness="0" Margin="0,0,0,10" Click="BtnUpdatePreview_Click"/>
-                <Button x:Name="BtnPrint" Content="🖨️ พิมพ์เอกสาร" Height="45" Background="#27AE60" Foreground="White" FontWeight="Bold" FontSize="15" BorderThickness="0" Click="BtnPrint_Click"/>
-            </StackPanel>
+                    <Button x:Name="BtnUpdatePreview" Style="{StaticResource ObecPrimaryButton}" Height="40" Margin="0,0,0,10" Click="BtnUpdatePreview_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource SvgIcon16}" Data="{StaticResource IconRefresh}"/>
+                            <TextBlock Text="อัปเดตพรีวิวรายงาน" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+
+                    <Button x:Name="BtnPrint" Style="{StaticResource ObecSuccessButton}" Height="42" Click="BtnPrint_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource SvgIcon16}" Data="{StaticResource IconPrint}"/>
+                            <TextBlock Text="พิมพ์เอกสารรายงาน" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </DockPanel>
         </Border>
 
-        <!-- ================= ฝั่งขวา: พรีวิวกระดาษ A4 ================= -->
-        <DocumentViewer x:Name="DocViewer" Grid.Column="1" Background="#BDC3C7" Margin="10">
-        </DocumentViewer>
+        <DocumentViewer x:Name="DocViewer" Grid.Column="1" Background="#DCE4EE" Margin="10"/>
     </Grid>
 </Window>

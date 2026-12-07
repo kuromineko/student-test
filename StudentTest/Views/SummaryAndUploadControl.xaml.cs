@@ -2,65 +2,50 @@
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
+using ClosedXML.Excel;
 using Microsoft.Data.Sqlite;
 using Microsoft.Win32;
+using StudentTest.Services;
 
 namespace StudentTest.Views
 {
-    // โมเดลสำหรับโครงการสอบ
     public class SummaryProjectItem
     {
         public int ProjectId { get; set; }
-        public string ProjectName { get; set; }
-        public string DisplayText { get { return $"{ProjectName}"; } }
+        public string ProjectName { get; set; } = string.Empty;
+        public string AcademicYear { get; set; } = string.Empty;
+        public string Semester { get; set; } = string.Empty;
+        public string DisplayText => $"{ProjectName} ({Semester}/{AcademicYear})";
     }
 
-    // โมเดลสำหรับสถานะรายวิชา
     public class SubjectStatusModel
     {
-        public string SubjectCode { get; set; }
-        public string SubjectName { get; set; }
-        public string ClassLevel { get; set; }
-        public string TeacherName { get; set; }
-        public string Status { get; set; } // เช่น "รอผลสอบ" หรือ "ส่งผลแล้ว (50 คน)"
+        public string SubjectCode { get; set; } = string.Empty;
+        public string SubjectName { get; set; } = string.Empty;
+        public string ClassLevel { get; set; } = string.Empty;
+        public string TeacherName { get; set; } = string.Empty;
+        public int TotalQuestions { get; set; }
+        public int GradedCount { get; set; }
+        public int TotalStudents { get; set; }
+        public string Status { get; set; } = string.Empty;
     }
 
     public partial class SummaryAndUploadControl : UserControl
     {
-        private string _dbPath;
+        private readonly string _dbPath;
 
         public SummaryAndUploadControl(string dbPath)
         {
             InitializeComponent();
             _dbPath = dbPath;
 
-            // ตรวจสอบและสร้างตารางเก็บผลสอบ (ถ้ายังไม่มี)
             InitializeResultTable();
-
-            // โหลดโครงการสอบมาใส่ Dropdown
             LoadProjects();
         }
 
         private void InitializeResultTable()
         {
-            using (var connection = new SqliteConnection($"Data Source={_dbPath}"))
-            {
-                connection.Open();
-                // สร้างตาราง ExamResults ไว้เก็บคะแนนเด็ก
-                string createTableQuery = @"
-                    CREATE TABLE IF NOT EXISTS ExamResults (
-                        ResultId INTEGER PRIMARY KEY AUTOINCREMENT,
-                        ProjectId INTEGER NOT NULL,
-                        SubjectCode TEXT NOT NULL,
-                        StudentId TEXT NOT NULL,
-                        Score REAL NOT NULL,
-                        ImportedDate DATETIME DEFAULT CURRENT_TIMESTAMP
-                    )";
-                using (var command = new SqliteCommand(createTableQuery, connection))
-                {
-                    command.ExecuteNonQuery();
-                }
-            }
+            SchoolDatabaseService.EnsureSchema(_dbPath);
         }
 
         private void LoadProjects()
@@ -71,7 +56,7 @@ namespace StudentTest.Views
                 using (var connection = new SqliteConnection($"Data Source={_dbPath}"))
                 {
                     connection.Open();
-                    string query = "SELECT ProjectId, ProjectName FROM ExamProjects ORDER BY ProjectId DESC";
+                    string query = "SELECT ProjectId, ProjectName, AcademicYear, Semester FROM ExamProjects ORDER BY ProjectId DESC";
                     using (var cmd = new SqliteCommand(query, connection))
                     using (var reader = cmd.ExecuteReader())
                     {
@@ -80,7 +65,9 @@ namespace StudentTest.Views
                             projects.Add(new SummaryProjectItem
                             {
                                 ProjectId = Convert.ToInt32(reader["ProjectId"]),
-                                ProjectName = reader["ProjectName"].ToString()
+                                ProjectName = reader["ProjectName"]?.ToString() ?? string.Empty,
+                                AcademicYear = reader["AcademicYear"]?.ToString() ?? string.Empty,
+                                Semester = reader["Semester"]?.ToString() ?? string.Empty
                             });
                         }
                     }
@@ -89,11 +76,13 @@ namespace StudentTest.Views
                 CmbProjects.DisplayMemberPath = "DisplayText";
 
                 if (projects.Count > 0)
-                    CmbProjects.SelectedIndex = 0; // เลือกอันแรกอัตโนมัติ
+                {
+                    CmbProjects.SelectedIndex = 0;
+                }
             }
             catch (Exception ex)
             {
-                MessageBox.Show("โหลดโครงการไม่สำเร็จ: " + ex.Message);
+                MessageBox.Show("โหลดโครงการไม่สำเร็จ: " + ex.Message, "Error", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
@@ -113,8 +102,23 @@ namespace StudentTest.Views
                 using (var connection = new SqliteConnection($"Data Source={_dbPath}"))
                 {
                     connection.Open();
-                    // ดึงวิชาในโครงการนี้มาแสดง
-                    string query = "SELECT SubjectCode, SubjectName, ClassLevel, TeacherName FROM ExamSubjects WHERE ProjectId = @projectId";
+                    string query = @"
+                        SELECT es.SubjectCode,
+                               es.SubjectName,
+                               es.ClassLevel,
+                               COALESCE(es.TeacherName, '') AS TeacherName,
+                               COALESCE(es.TotalQuestions, 0) AS TotalQuestions,
+                               (SELECT COUNT(DISTINCT er.StudentId)
+                                FROM ExamResults er
+                                WHERE er.SubjectCode = es.SubjectCode
+                                  AND (er.ProjectId = es.ProjectId OR er.ProjectId = 0)) AS GradedCount,
+                               (SELECT COUNT(*)
+                                FROM Students s
+                                WHERE s.Level = es.ClassLevel) AS TotalStudents
+                        FROM ExamSubjects es
+                        WHERE es.ProjectId = @projectId
+                        ORDER BY es.SubjectCode";
+
                     using (var cmd = new SqliteCommand(query, connection))
                     {
                         cmd.Parameters.AddWithValue("@projectId", projectId);
@@ -122,18 +126,22 @@ namespace StudentTest.Views
                         {
                             while (reader.Read())
                             {
-                                string subjCode = reader["SubjectCode"].ToString();
+                                int graded = Convert.ToInt32(reader["GradedCount"]);
+                                int totalStu = Convert.ToInt32(reader["TotalStudents"]);
 
-                                // TODO: เช็คจากตาราง ExamResults ว่ามีการนำเข้าคะแนนวิชานี้หรือยัง
-                                // ตอนนี้จำลองให้ขึ้น "รอผลสอบ" ไปก่อน
-                                string currentStatus = "⏳ รอผลสอบ";
+                                string currentStatus = graded > 0
+                                    ? $"ส่งผลแล้ว ({graded}/{totalStu} คน)"
+                                    : "รอผลสอบ";
 
                                 statusList.Add(new SubjectStatusModel
                                 {
-                                    SubjectCode = subjCode,
-                                    SubjectName = reader["SubjectName"].ToString(),
-                                    ClassLevel = reader["ClassLevel"].ToString(),
-                                    TeacherName = reader["TeacherName"].ToString(),
+                                    SubjectCode = reader["SubjectCode"]?.ToString() ?? string.Empty,
+                                    SubjectName = reader["SubjectName"]?.ToString() ?? string.Empty,
+                                    ClassLevel = reader["ClassLevel"]?.ToString() ?? string.Empty,
+                                    TeacherName = reader["TeacherName"]?.ToString() ?? string.Empty,
+                                    TotalQuestions = Convert.ToInt32(reader["TotalQuestions"]),
+                                    GradedCount = graded,
+                                    TotalStudents = totalStu,
                                     Status = currentStatus
                                 });
                             }
@@ -144,18 +152,244 @@ namespace StudentTest.Views
             }
             catch (Exception ex)
             {
-                MessageBox.Show("โหลดข้อมูลไม่สำเร็จ: " + ex.Message);
+                MessageBox.Show("โหลดข้อมูลไม่สำเร็จ: " + ex.Message, "Error", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
         private void BtnImportTeacherResult_Click(object sender, RoutedEventArgs e)
         {
-            MessageBox.Show("เดี๋ยวเราจะเขียนระบบดึงไฟล์ผลสอบจากครู (ไฟล์ .STDB ที่ครูตรวจเสร็จแล้ว) เข้ามารวมกันที่นี่ครับ!", "Comming Soon");
+            if (CmbProjects.SelectedItem is not SummaryProjectItem selectedProject)
+            {
+                MessageBox.Show("กรุณาเลือกโครงการสอบก่อนนำเข้าผลสอบครับ", "แจ้งเตือน", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            OpenFileDialog openFileDialog = new OpenFileDialog
+            {
+                Title = "เลือกไฟล์ผลสอบจากครูผู้สอน (.STDB)",
+                Filter = "StudentTest Database (*.STDB)|*.STDB",
+                Multiselect = true
+            };
+
+            if (openFileDialog.ShowDialog() != true)
+            {
+                return;
+            }
+
+            try
+            {
+                int totalImported = 0;
+                int filesProcessed = 0;
+
+                using (var masterConn = new SqliteConnection($"Data Source={_dbPath}"))
+                {
+                    masterConn.Open();
+                    SchoolDatabaseService.EnsureSchema(masterConn);
+
+                    using var transaction = masterConn.BeginTransaction();
+
+                    foreach (string filePath in openFileDialog.FileNames)
+                    {
+                        using var teacherConn = new SqliteConnection($"Data Source={filePath}");
+                        teacherConn.Open();
+                        SchoolDatabaseService.EnsureSchema(teacherConn);
+
+                        using var readCmd = new SqliteCommand("SELECT SubjectCode, StudentId, Score FROM ExamResults", teacherConn);
+                        using var reader = readCmd.ExecuteReader();
+
+                        while (reader.Read())
+                        {
+                            string subjectCode = reader["SubjectCode"]?.ToString() ?? string.Empty;
+                            string studentId = reader["StudentId"]?.ToString() ?? string.Empty;
+                            double score = Convert.ToDouble(reader["Score"]);
+
+                            if (string.IsNullOrWhiteSpace(subjectCode) || string.IsNullOrWhiteSpace(studentId))
+                            {
+                                continue;
+                            }
+
+                            using (var delCmd = new SqliteCommand(
+                                "DELETE FROM ExamResults WHERE (ProjectId = @projectId OR ProjectId = 0) AND SubjectCode = @code AND StudentId = @studentId",
+                                masterConn, transaction))
+                            {
+                                delCmd.Parameters.AddWithValue("@projectId", selectedProject.ProjectId);
+                                delCmd.Parameters.AddWithValue("@code", subjectCode);
+                                delCmd.Parameters.AddWithValue("@studentId", studentId);
+                                delCmd.ExecuteNonQuery();
+                            }
+
+                            using (var insCmd = new SqliteCommand(
+                                "INSERT INTO ExamResults (ProjectId, SubjectCode, StudentId, Score, ImportedDate) VALUES (@projectId, @code, @studentId, @score, CURRENT_TIMESTAMP)",
+                                masterConn, transaction))
+                            {
+                                insCmd.Parameters.AddWithValue("@projectId", selectedProject.ProjectId);
+                                insCmd.Parameters.AddWithValue("@code", subjectCode);
+                                insCmd.Parameters.AddWithValue("@studentId", studentId);
+                                insCmd.Parameters.AddWithValue("@score", score);
+                                insCmd.ExecuteNonQuery();
+                            }
+
+                            totalImported++;
+                        }
+
+                        filesProcessed++;
+                    }
+
+                    transaction.Commit();
+                }
+
+                LoadSubjectStatus(selectedProject.ProjectId);
+                MessageBox.Show($"นำเข้าผลสอบเรียบร้อยแล้ว!\nไฟล์ที่นำเข้า: {filesProcessed} ไฟล์\nจำนวนคะแนนที่บันทึก: {totalImported} รายการ",
+                                "นำเข้าสำเร็จ", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("เกิดข้อผิดพลาดในการนำเข้าผลสอบ: " + ex.Message, "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
         }
 
         private void BtnExportExcel_Click(object sender, RoutedEventArgs e)
         {
-            MessageBox.Show("เดี๋ยวเราจะดึงผลสอบทั้งหมดของโครงการนี้ ออกเป็นไฟล์ Excel ให้ฝ่ายวิชาการครับ!", "Comming Soon");
+            if (CmbProjects.SelectedItem is not SummaryProjectItem selectedProject)
+            {
+                MessageBox.Show("กรุณาเลือกโครงการสอบก่อนส่งออกไฟล์ Excel ครับ", "แจ้งเตือน", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            if (DgSubjectStatus.ItemsSource is not List<SubjectStatusModel> subjects || subjects.Count == 0)
+            {
+                MessageBox.Show("ไม่พบรายวิชาในโครงการสอบนี้", "แจ้งเตือน", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            SaveFileDialog saveFileDialog = new SaveFileDialog
+            {
+                Title = "บันทึกไฟล์สรุปผลสอบ (Excel)",
+                Filter = "Excel Files (*.xlsx)|*.xlsx",
+                FileName = SchoolDatabaseService.SanitizeFileName($"ผลสอบ_{selectedProject.ProjectName}_{selectedProject.Semester}_{selectedProject.AcademicYear}") + ".xlsx"
+            };
+
+            if (saveFileDialog.ShowDialog() != true)
+            {
+                return;
+            }
+
+            try
+            {
+                using var workbook = new XLWorkbook();
+
+                // ชีทที่ 1: สรุปภาพรวมทุกวิชา
+                var summarySheet = workbook.Worksheets.Add("สรุปภาพรวม");
+                summarySheet.Cell(1, 1).Value = "รหัสวิชา";
+                summarySheet.Cell(1, 2).Value = "ชื่อวิชา";
+                summarySheet.Cell(1, 3).Value = "ระดับชั้น";
+                summarySheet.Cell(1, 4).Value = "ครูผู้สอน";
+                summarySheet.Cell(1, 5).Value = "จำนวนข้อ";
+                summarySheet.Cell(1, 6).Value = "ตรวจแล้ว (คน)";
+                summarySheet.Cell(1, 7).Value = "นักเรียนทั้งหมด (คน)";
+                summarySheet.Cell(1, 8).Value = "สถานะ";
+
+                var summaryHeader = summarySheet.Range("A1:H1");
+                summaryHeader.Style.Font.Bold = true;
+                summaryHeader.Style.Fill.BackgroundColor = XLColor.LightGray;
+
+                using var connection = new SqliteConnection($"Data Source={_dbPath}");
+                connection.Open();
+
+                int summaryRow = 2;
+                var usedSheetNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "สรุปภาพรวม" };
+
+                foreach (var subj in subjects)
+                {
+                    summarySheet.Cell(summaryRow, 1).Value = subj.SubjectCode;
+                    summarySheet.Cell(summaryRow, 2).Value = subj.SubjectName;
+                    summarySheet.Cell(summaryRow, 3).Value = subj.ClassLevel;
+                    summarySheet.Cell(summaryRow, 4).Value = subj.TeacherName;
+                    summarySheet.Cell(summaryRow, 5).Value = subj.TotalQuestions;
+                    summarySheet.Cell(summaryRow, 6).Value = subj.GradedCount;
+                    summarySheet.Cell(summaryRow, 7).Value = subj.TotalStudents;
+                    summarySheet.Cell(summaryRow, 8).Value = subj.Status;
+                    summaryRow++;
+
+                    // สร้างชื่อชีทที่ถูกต้องตามกฎ Excel (ไม่เกิน 31 ตัวอักษรและไม่มีอักขระต้องห้าม)
+                    string rawSheetName = $"{subj.SubjectCode}_{subj.ClassLevel}";
+                    foreach (char invalid in new[] { '\\', '/', '*', '?', ':', '[', ']' })
+                    {
+                        rawSheetName = rawSheetName.Replace(invalid, '_');
+                    }
+                    if (rawSheetName.Length > 31) rawSheetName = rawSheetName.Substring(0, 31);
+                    string sheetName = rawSheetName;
+                    int suffix = 1;
+                    while (!usedSheetNames.Add(sheetName))
+                    {
+                        string sfx = $"_{suffix++}";
+                        sheetName = rawSheetName.Substring(0, Math.Min(rawSheetName.Length, 31 - sfx.Length)) + sfx;
+                    }
+
+                    var detailSheet = workbook.Worksheets.Add(sheetName);
+                    detailSheet.Cell(1, 1).Value = "รหัสนักเรียน";
+                    detailSheet.Cell(1, 2).Value = "ชื่อ-นามสกุล";
+                    detailSheet.Cell(1, 3).Value = "ระดับชั้น";
+                    detailSheet.Cell(1, 4).Value = "ห้อง";
+                    detailSheet.Cell(1, 5).Value = "คะแนนที่ได้";
+                    detailSheet.Cell(1, 6).Value = "คะแนนเต็ม";
+                    detailSheet.Cell(1, 7).Value = "หมายเหตุ";
+
+                    var detailHeader = detailSheet.Range("A1:G1");
+                    detailHeader.Style.Font.Bold = true;
+                    detailHeader.Style.Fill.BackgroundColor = XLColor.LightGray;
+
+                    string scoreQuery = @"
+                        SELECT s.StudentId, s.StudentName, s.Level, s.Room, er.Score
+                        FROM Students s
+                        LEFT JOIN ExamResults er
+                            ON er.StudentId = s.StudentId
+                           AND er.SubjectCode = @code
+                           AND (er.ProjectId = @projectId OR er.ProjectId = 0)
+                        WHERE s.Level = @level
+                        ORDER BY s.Room, s.StudentId";
+
+                    using var cmd = new SqliteCommand(scoreQuery, connection);
+                    cmd.Parameters.AddWithValue("@code", subj.SubjectCode);
+                    cmd.Parameters.AddWithValue("@projectId", selectedProject.ProjectId);
+                    cmd.Parameters.AddWithValue("@level", subj.ClassLevel);
+
+                    int rowIdx = 2;
+                    using var reader = cmd.ExecuteReader();
+                    while (reader.Read())
+                    {
+                        detailSheet.Cell(rowIdx, 1).Value = reader["StudentId"]?.ToString() ?? string.Empty;
+                        detailSheet.Cell(rowIdx, 2).Value = reader["StudentName"]?.ToString() ?? string.Empty;
+                        detailSheet.Cell(rowIdx, 3).Value = reader["Level"]?.ToString() ?? string.Empty;
+                        detailSheet.Cell(rowIdx, 4).Value = reader["Room"]?.ToString() ?? string.Empty;
+
+                        if (reader["Score"] != DBNull.Value)
+                        {
+                            detailSheet.Cell(rowIdx, 5).Value = Convert.ToDouble(reader["Score"]);
+                            detailSheet.Cell(rowIdx, 7).Value = "เข้าสอบ";
+                        }
+                        else
+                        {
+                            detailSheet.Cell(rowIdx, 5).Value = "-";
+                            detailSheet.Cell(rowIdx, 7).Value = "ขาดสอบ / ยังไม่ตรวจ";
+                        }
+                        detailSheet.Cell(rowIdx, 6).Value = subj.TotalQuestions;
+                        rowIdx++;
+                    }
+
+                    detailSheet.Columns().AdjustToContents();
+                }
+
+                summarySheet.Columns().AdjustToContents();
+                workbook.SaveAs(saveFileDialog.FileName);
+
+                MessageBox.Show($"ส่งออกไฟล์ Excel สำเร็จเรียบร้อยแล้ว!\n\nตำแหน่งไฟล์: {saveFileDialog.FileName}",
+                                "ส่งออกสำเร็จ", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("เกิดข้อผิดพลาดในการส่งออก Excel: " + ex.Message, "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
         }
     }
 }

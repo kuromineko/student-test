@@ -5,24 +5,25 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media.Imaging;
 using Microsoft.Data.Sqlite;
+using StudentTest.Services;
 
 namespace StudentTest.Views
 {
     public class TeacherSubjectModel
     {
-        public string SubjectCode { get; set; }
-        public string SubjectName { get; set; }
-        public string ClassLevel { get; set; }
+        public int ProjectId { get; set; }
+        public string SubjectCode { get; set; } = string.Empty;
+        public string SubjectName { get; set; } = string.Empty;
+        public string ClassLevel { get; set; } = string.Empty;
         public int TotalQuestions { get; set; }
     }
 
     public partial class TeacherDashboardWindow : Window
     {
-        private string _dbPath;
-        private string _teacherCode;
-        private string _teacherName;
+        private readonly string _dbPath;
+        private readonly string _teacherCode;
+        private readonly string _teacherName;
 
-        // รับค่ามาจากหน้า Login
         public TeacherDashboardWindow(string dbPath, string teacherCode, string teacherName)
         {
             InitializeComponent();
@@ -30,68 +31,54 @@ namespace StudentTest.Views
             _teacherCode = teacherCode;
             _teacherName = teacherName;
 
-            // นำข้อมูลไปใส่ในหน้า Home
-            TxtWelcomeTeacherName.Text = $"ชื่อ-นามสกุล: {_teacherName}";
-            TxtWelcomeTeacherCode.Text = $"รหัสประจำตัว: {_teacherCode}";
+            TxtWelcomeTeacherName.Text = $"ชื่อ-นามสกุล : {_teacherName}";
+            TxtWelcomeTeacherCode.Text = $"รหัสประจำตัว : {_teacherCode}";
+            TxtStatusTeacher.Text = $"ครูผู้สอน : {_teacherName} ({_teacherCode})";
+            TxtStatusDbPath.Text = $"ไฟล์ฐานข้อมูล : {_dbPath}";
 
+            SchoolDatabaseService.EnsureSchema(_dbPath);
             LoadSchoolInfo();
             LoadSubjects();
         }
 
-        // ==========================================
-        // ดึงข้อมูลโรงเรียนมาแสดงที่ Topbar และ Home
-        // ==========================================
         private void LoadSchoolInfo()
         {
             try
             {
-                using (var connection = new SqliteConnection($"Data Source={_dbPath}"))
+                using var connection = new SqliteConnection($"Data Source={_dbPath}");
+                connection.Open();
+                string query = "SELECT SchoolId, SchoolName, SchoolLogo FROM MasterSchoolInfo LIMIT 1";
+
+                using var command = new SqliteCommand(query, connection);
+                using var reader = command.ExecuteReader();
+                if (reader.Read())
                 {
-                    connection.Open();
-                    string query = "SELECT SchoolId, SchoolName, SchoolLogo FROM MasterSchoolInfo LIMIT 1";
+                    string schoolName = reader["SchoolName"]?.ToString() ?? string.Empty;
+                    string schoolId = reader["SchoolId"]?.ToString() ?? string.Empty;
 
-                    using (var command = new SqliteCommand(query, connection))
-                    using (var reader = command.ExecuteReader())
+                    TxtTopSchoolName.Text = schoolName;
+                    TxtTopSchoolId.Text = "รหัสสถานศึกษา : " + schoolId;
+                    TxtWelcomeSchoolName.Text = $"สถานศึกษา : {schoolName} ({schoolId})";
+
+                    if (reader["SchoolLogo"] != DBNull.Value)
                     {
-                        if (reader.Read())
+                        byte[] imageBytes = (byte[])reader["SchoolLogo"];
+                        if (imageBytes.Length > 0)
                         {
-                            string schoolName = reader["SchoolName"].ToString();
-                            string schoolId = reader["SchoolId"].ToString();
-
-                            // ใส่ใน Topbar
-                            TxtTopSchoolName.Text = schoolName;
-                            TxtTopSchoolId.Text = "รหัสสถานศึกษา: " + schoolId;
-
-                            // ใส่ในหน้าแรก (Home)
-                            TxtWelcomeSchoolName.Text = $"โรงเรียน: {schoolName} ({schoolId})";
-
-                            // โหลดโลโก้
-                            if (reader["SchoolLogo"] != DBNull.Value)
-                            {
-                                byte[] imageBytes = (byte[])reader["SchoolLogo"];
-                                if (imageBytes.Length > 0)
-                                {
-                                    using (var ms = new MemoryStream(imageBytes))
-                                    {
-                                        var bitmap = new BitmapImage();
-                                        bitmap.BeginInit();
-                                        bitmap.CacheOption = BitmapCacheOption.OnLoad;
-                                        bitmap.StreamSource = ms;
-                                        bitmap.EndInit();
-                                        ImgTopSchoolLogo.Source = bitmap;
-                                    }
-                                }
-                            }
+                            using var ms = new MemoryStream(imageBytes);
+                            var bitmap = new BitmapImage();
+                            bitmap.BeginInit();
+                            bitmap.CacheOption = BitmapCacheOption.OnLoad;
+                            bitmap.StreamSource = ms;
+                            bitmap.EndInit();
+                            ImgTopSchoolLogo.Source = bitmap;
                         }
                     }
                 }
             }
-            catch { /* ถ้าดึงไม่สำเร็จก็ไม่ต้องทำอะไร ปล่อยข้ามไป */ }
+            catch { }
         }
 
-        // ==========================================
-        // ดึงวิชาของครู
-        // ==========================================
         private void LoadSubjects()
         {
             try
@@ -100,126 +87,179 @@ namespace StudentTest.Views
                 using (var connection = new SqliteConnection($"Data Source={_dbPath}"))
                 {
                     connection.Open();
-                    string query = "SELECT SubjectCode, SubjectName, ClassLevel, TotalQuestions FROM ExamSubjects";
+
+                    string query = @"
+                        SELECT ProjectId, SubjectCode, SubjectName, ClassLevel, COALESCE(TotalQuestions, 0) AS TotalQuestions
+                        FROM ExamSubjects
+                        WHERE TeacherCode = @teacherCode
+                           OR (COALESCE(TeacherCode, '') = '' AND TRIM(COALESCE(TeacherName, '')) = @teacherName)
+                        ORDER BY ProjectId DESC, ClassLevel, SubjectCode";
+
                     using (var command = new SqliteCommand(query, connection))
-                    using (var reader = command.ExecuteReader())
                     {
+                        command.Parameters.AddWithValue("@teacherCode", _teacherCode);
+                        command.Parameters.AddWithValue("@teacherName", _teacherName.Trim());
+                        using var reader = command.ExecuteReader();
                         while (reader.Read())
                         {
                             subjects.Add(new TeacherSubjectModel
                             {
-                                SubjectCode = reader["SubjectCode"].ToString(),
-                                SubjectName = reader["SubjectName"].ToString(),
-                                ClassLevel = reader["ClassLevel"].ToString(),
+                                ProjectId = Convert.ToInt32(reader["ProjectId"]),
+                                SubjectCode = reader["SubjectCode"]?.ToString() ?? string.Empty,
+                                SubjectName = reader["SubjectName"]?.ToString() ?? string.Empty,
+                                ClassLevel = reader["ClassLevel"]?.ToString() ?? string.Empty,
                                 TotalQuestions = Convert.ToInt32(reader["TotalQuestions"])
                             });
                         }
                     }
+
+                    // Fallback สำหรับไฟล์ .STDB ที่ถูก Export มาเฉพาะครูท่านเดียวจากเวอร์ชันเก่า
+                    if (subjects.Count == 0)
+                    {
+                        using var teacherCountCmd = new SqliteCommand("SELECT COUNT(*) FROM Teachers", connection);
+                        long teacherCount = Convert.ToInt64(teacherCountCmd.ExecuteScalar() ?? 0);
+                        if (teacherCount <= 1)
+                        {
+                            using var fallbackCmd = new SqliteCommand("SELECT ProjectId, SubjectCode, SubjectName, ClassLevel, COALESCE(TotalQuestions, 0) AS TotalQuestions FROM ExamSubjects ORDER BY ClassLevel, SubjectCode", connection);
+                            using var reader = fallbackCmd.ExecuteReader();
+                            while (reader.Read())
+                            {
+                                subjects.Add(new TeacherSubjectModel
+                                {
+                                    ProjectId = Convert.ToInt32(reader["ProjectId"]),
+                                    SubjectCode = reader["SubjectCode"]?.ToString() ?? string.Empty,
+                                    SubjectName = reader["SubjectName"]?.ToString() ?? string.Empty,
+                                    ClassLevel = reader["ClassLevel"]?.ToString() ?? string.Empty,
+                                    TotalQuestions = Convert.ToInt32(reader["TotalQuestions"])
+                                });
+                            }
+                        }
+                    }
                 }
+
                 DgTeacherSubjects.ItemsSource = subjects;
+                TxtWelcomeSubjectCount.Text = $"รายวิชาที่รับผิดชอบในไฟล์นี้ : {subjects.Count} รายวิชา";
+
+                if (subjects.Count > 0)
+                {
+                    DgTeacherSubjects.SelectedIndex = 0;
+                }
             }
             catch (Exception ex)
             {
-                MessageBox.Show("ไม่สามารถโหลดรายวิชาได้: " + ex.Message, "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show("ไม่สามารถโหลดรายวิชาได้: " + ex.Message, "ข้อผิดพลาด", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
-        // ==========================================
-        // เมนู: สลับหน้าจอ
-        // ==========================================
+        private void DgTeacherSubjects_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (DgTeacherSubjects.SelectedItem is TeacherSubjectModel selected)
+            {
+                TxtSelectedSubjectBanner.Text = $"วิชาที่เลือก : {selected.SubjectCode} - {selected.SubjectName} (ชั้น {selected.ClassLevel} | {selected.TotalQuestions} ข้อ)";
+            }
+            else
+            {
+                TxtSelectedSubjectBanner.Text = "กรุณาคลิกเลือกรายวิชาจากตารางด้านล่าง แล้วเลือกขั้นตอนการทำงาน";
+            }
+        }
+
+        private TeacherSubjectModel? GetSelectedSubjectOrWarn()
+        {
+            if (DgTeacherSubjects.SelectedItem is TeacherSubjectModel selected)
+            {
+                return selected;
+            }
+            MessageBox.Show("กรุณาคลิกเลือกรายวิชาในตารางก่อนครับ", "แจ้งเตือน", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return null;
+        }
+
+        private void OpenManageQuestions(TeacherSubjectModel selectedSubject)
+        {
+            QuestionManagerWindow manager = new QuestionManagerWindow(_dbPath, selectedSubject) { Owner = this };
+            manager.ShowDialog();
+        }
+
+        private void OpenQuestionPaper(TeacherSubjectModel selectedSubject)
+        {
+            string schoolName = TxtTopSchoolName.Text;
+            string teacherName = string.IsNullOrWhiteSpace(_teacherName) ? "ไม่ระบุ" : _teacherName;
+            QuestionPaperGeneratorWindow generator = new QuestionPaperGeneratorWindow(_dbPath, selectedSubject, schoolName, ImgTopSchoolLogo.Source, teacherName) { Owner = this };
+            generator.ShowDialog();
+        }
+
+        private void OpenAnswerSheet(TeacherSubjectModel selectedSubject)
+        {
+            string schoolName = TxtTopSchoolName.Text;
+            string teacherName = string.IsNullOrWhiteSpace(_teacherName) ? "ไม่ระบุ" : _teacherName;
+            AnswerSheetGeneratorWindow generator = new AnswerSheetGeneratorWindow(_dbPath, selectedSubject, schoolName, teacherName) { Owner = this };
+            generator.ShowDialog();
+        }
+
+        private void OpenGradeExam(TeacherSubjectModel selectedSubject)
+        {
+            string schoolName = TxtTopSchoolName.Text;
+            string teacherName = string.IsNullOrWhiteSpace(_teacherName) ? "ไม่ระบุ" : _teacherName;
+            TeacherGradingWindow gradingWindow = new TeacherGradingWindow(_dbPath, selectedSubject, schoolName, ImgTopSchoolLogo.Source, teacherName) { Owner = this };
+            gradingWindow.ShowDialog();
+        }
+
         private void BtnMenuHome_Click(object sender, RoutedEventArgs e)
         {
-            TxtTopBarTitle.Text = "หน้าแรก (Dashboard)";
+            TxtTopBarTitle.Text = "1. ข้อมูลครูผู้สอน (หน้าแรก)";
             ViewHome.Visibility = Visibility.Visible;
             ViewSubjects.Visibility = Visibility.Collapsed;
         }
 
         private void BtnMenuSubjects_Click(object sender, RoutedEventArgs e)
         {
-            TxtTopBarTitle.Text = "รายวิชาของฉัน";
+            TxtTopBarTitle.Text = "2. รายวิชาที่รับผิดชอบ";
             ViewHome.Visibility = Visibility.Collapsed;
             ViewSubjects.Visibility = Visibility.Visible;
         }
 
+        private void BtnTopManageQuestions_Click(object sender, RoutedEventArgs e)
+        {
+            if (GetSelectedSubjectOrWarn() is TeacherSubjectModel s) OpenManageQuestions(s);
+        }
+
+        private void BtnTopCreateQuestionPaper_Click(object sender, RoutedEventArgs e)
+        {
+            if (GetSelectedSubjectOrWarn() is TeacherSubjectModel s) OpenQuestionPaper(s);
+        }
+
+        private void BtnTopCreateAnswerSheet_Click(object sender, RoutedEventArgs e)
+        {
+            if (GetSelectedSubjectOrWarn() is TeacherSubjectModel s) OpenAnswerSheet(s);
+        }
+
+        private void BtnTopGradeExam_Click(object sender, RoutedEventArgs e)
+        {
+            if (GetSelectedSubjectOrWarn() is TeacherSubjectModel s) OpenGradeExam(s);
+        }
+
         private void BtnCreateAnswerSheet_Click(object sender, RoutedEventArgs e)
         {
-            Button btn = sender as Button;
-            if (btn != null && btn.DataContext is TeacherSubjectModel selectedSubject)
-            {
-                // ดึงชื่อโรงเรียนจากที่โชว์บนหน้าจอ
-                string schoolName = TxtTopSchoolName.Text;
+            if (sender is Button btn && btn.DataContext is TeacherSubjectModel s) OpenAnswerSheet(s);
+        }
 
-                // 🌟 ดึงชื่อครูผู้สอน
-                // หากตอนล็อกอินคุณแสดงชื่อครูไว้บนหน้าจอ (TextBlock) ให้ดึงจากชื่อ TextBlock นั้นได้เลย เช่น:
-                // string teacherName = TxtTeacherName.Text; 
+        private void BtnGradeExam_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn && btn.DataContext is TeacherSubjectModel s) OpenGradeExam(s);
+        }
 
-                // แต่ถ้าคุณเก็บชื่อครูไว้ในตัวแปร _teacherName ตอนล็อกอิน ให้ใช้แบบนี้แทนครับ:
-                string teacherName = string.IsNullOrWhiteSpace(_teacherName) ? "ครูสมชาย ทดสอบ" : _teacherName;
+        private void BtnCreateQuestionPaper_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn && btn.DataContext is TeacherSubjectModel s) OpenQuestionPaper(s);
+        }
 
-                // 🌟 ส่ง teacherName เข้าไปเป็นพารามิเตอร์ตัวที่ 4 
-                AnswerSheetGeneratorWindow generator = new AnswerSheetGeneratorWindow(_dbPath, selectedSubject, schoolName, teacherName);
-
-                generator.Owner = this;
-                generator.ShowDialog();
-            }
+        private void BtnManageQuestions_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn && btn.DataContext is TeacherSubjectModel s) OpenManageQuestions(s);
         }
 
         private void BtnLogout_Click(object sender, RoutedEventArgs e)
         {
-            MainWindow main = new MainWindow();
-            main.Show();
             this.Close();
-        }
-        private void BtnGradeExam_Click(object sender, RoutedEventArgs e)
-        {
-            Button btn = sender as Button;
-            if (btn != null && btn.DataContext is TeacherSubjectModel selectedSubject)
-            {
-                // 🌟 1. ดึงชื่อโรงเรียนจากที่โชว์บนหน้าจอ
-                string schoolName = TxtTopSchoolName.Text;
-
-                // 🌟 2. ดึงชื่อครูผู้สอน
-                string teacherName = string.IsNullOrWhiteSpace(_teacherName) ? "ไม่ระบุ" : _teacherName;
-
-                // 🌟 3. ส่งข้อมูลทั้งหมด (รวมถึง ImgTopSchoolLogo.Source) เข้าไปตอนเปิดหน้าต่าง
-                TeacherGradingWindow gradingWindow = new TeacherGradingWindow(
-                    _dbPath,
-                    selectedSubject,
-                    schoolName,
-                    ImgTopSchoolLogo.Source,
-                    teacherName
-                );
-
-                gradingWindow.Owner = this;
-                gradingWindow.ShowDialog();
-            }
-        }
-        private void BtnCreateQuestionPaper_Click(object sender, RoutedEventArgs e)
-        {
-            Button btn = sender as Button;
-            if (btn != null && btn.DataContext is TeacherSubjectModel selectedSubject)
-            {
-                string schoolName = TxtTopSchoolName.Text;
-
-                // ดึงชื่อครู (เหมือนตอนทำหน้ากระดาษคำตอบเลยครับ)
-                string teacherName = string.IsNullOrWhiteSpace(_teacherName) ? "ครูสมชาย ทดสอบ" : _teacherName;
-
-                // 🌟 เพิ่ม teacherName เข้าไปเป็นพารามิเตอร์ตัวสุดท้าย
-                QuestionPaperGeneratorWindow generator = new QuestionPaperGeneratorWindow(_dbPath, selectedSubject, schoolName, ImgTopSchoolLogo.Source, teacherName);
-
-                generator.Owner = this;
-                generator.ShowDialog();
-            }
-        }
-        private void BtnManageQuestions_Click(object sender, RoutedEventArgs e)
-        {
-            Button btn = sender as Button;
-            if (btn != null && btn.DataContext is TeacherSubjectModel selectedSubject)
-            {
-                QuestionManagerWindow manager = new QuestionManagerWindow(_dbPath, selectedSubject);
-                manager.Owner = this;
-                manager.ShowDialog();
-            }
         }
     }
 }

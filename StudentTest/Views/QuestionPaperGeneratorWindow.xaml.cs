@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -8,35 +9,38 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using Microsoft.Data.Sqlite;
+using StudentTest.Services;
 
 namespace StudentTest.Views
 {
     public class QuestionModel
     {
         public int QuestionNo { get; set; }
-        public string QuestionText { get; set; }
-        public string Choice1 { get; set; }
-        public string Choice2 { get; set; }
-        public string Choice3 { get; set; }
-        public string Choice4 { get; set; }
-        public string ImagePath { get; set; }
+        public string QuestionText { get; set; } = string.Empty;
+        public string Choice1 { get; set; } = string.Empty;
+        public string Choice2 { get; set; } = string.Empty;
+        public string Choice3 { get; set; } = string.Empty;
+        public string Choice4 { get; set; } = string.Empty;
+        public string ImagePath { get; set; } = string.Empty;
+        public byte[]? ImageData { get; set; }
         public int CorrectAnswer { get; set; }
     }
 
     public partial class QuestionPaperGeneratorWindow : Window
     {
-        private string _dbPath;
-        private TeacherSubjectModel _subject;
-        private string _schoolName;
-        private string _teacherName;
-        private List<QuestionModel> _allQuestions;
-        private Random _rng = new Random();
-        private ImageSource _schoolLogo;
+        private readonly string _dbPath;
+        private readonly TeacherSubjectModel _subject;
+        private readonly string _schoolName;
+        private readonly string _teacherName;
+        private readonly ImageSource? _schoolLogo;
+        private readonly Random _rng = new();
 
-        // ตัวแปรเช็คว่าเปิดหน้าต่างมาครั้งแรกหรือเปล่า
-        private bool _isInitialLoad = true;
+        private List<QuestionModel> _allQuestions = new();
+        private Dictionary<int, List<QuestionModel>> _generatedSets = new();
+        private bool _hasRealQuestions = false;
+        private string _termYearDisplay = $"1/{DateTime.Now.Year + 543}";
 
-        public QuestionPaperGeneratorWindow(string dbPath, TeacherSubjectModel subject, string schoolName = "โรงเรียนทดสอบระบบ", ImageSource schoolLogo = null, string teacherName = "ไม่ระบุ")
+        public QuestionPaperGeneratorWindow(string dbPath, TeacherSubjectModel subject, string schoolName = "โรงเรียนทดสอบระบบ", ImageSource? schoolLogo = null, string teacherName = "ไม่ระบุ")
         {
             InitializeComponent();
             _dbPath = dbPath;
@@ -45,135 +49,166 @@ namespace StudentTest.Views
             _schoolLogo = schoolLogo;
             _teacherName = teacherName;
 
-            TxtSubjectName.Text = $"{_subject.SubjectCode} - {_subject.SubjectName}\n(จำนวน {_subject.TotalQuestions} ข้อ)";
+            TxtSubjectName.Text = $"{_subject.SubjectCode} - {_subject.SubjectName}\n(ระดับชั้น {_subject.ClassLevel} | จำนวน {_subject.TotalQuestions} ข้อ)";
 
+            SchoolDatabaseService.EnsureSchema(_dbPath);
+            LoadProjectTermInfo();
             LoadQuestionsFromDatabase();
 
-            // ตอนโหลดครั้งแรกให้ Preview แค่โชว์หน้าตา แต่ยังไม่บันทึกเฉลยลง Database 
-            // ป้องกันการเผลอไปลบเฉลยเดิมโดยที่ครูยังไม่ได้ตั้งใจกดสุ่ม
-            GeneratePreview(saveToDatabase: false);
-            _isInitialLoad = false;
+            // พรีวิวรอบแรกโดยไม่บันทึกเฉลยทับฐานข้อมูล
+            GeneratePreview(reshuffle: true, saveToDatabase: false);
+        }
+
+        private void LoadProjectTermInfo()
+        {
+            try
+            {
+                using var connection = new SqliteConnection($"Data Source={_dbPath}");
+                connection.Open();
+                string query = _subject.ProjectId > 0
+                    ? "SELECT Semester, AcademicYear FROM ExamProjects WHERE ProjectId = @pid LIMIT 1"
+                    : "SELECT Semester, AcademicYear FROM ExamProjects ORDER BY ProjectId DESC LIMIT 1";
+
+                using var command = new SqliteCommand(query, connection);
+                if (_subject.ProjectId > 0)
+                {
+                    command.Parameters.AddWithValue("@pid", _subject.ProjectId);
+                }
+
+                using var reader = command.ExecuteReader();
+                if (reader.Read())
+                {
+                    string semester = reader["Semester"]?.ToString() ?? "1";
+                    string year = reader["AcademicYear"]?.ToString() ?? (DateTime.Now.Year + 543).ToString();
+                    _termYearDisplay = $"{semester}/{year}";
+                }
+            }
+            catch { }
         }
 
         private void LoadQuestionsFromDatabase()
         {
             _allQuestions = new List<QuestionModel>();
+            _hasRealQuestions = false;
+
             try
             {
-                using (var connection = new SqliteConnection($"Data Source={_dbPath}"))
+                using var connection = new SqliteConnection($"Data Source={_dbPath}");
+                connection.Open();
+                string query = "SELECT QuestionNo, QuestionText, Choice1, Choice2, Choice3, Choice4, CorrectAnswer, ImagePath, ImageData FROM Questions WHERE SubjectCode = @code ORDER BY QuestionNo, Id";
+                using var command = new SqliteCommand(query, connection);
+                command.Parameters.AddWithValue("@code", _subject.SubjectCode);
+                using var reader = command.ExecuteReader();
+                while (reader.Read())
                 {
-                    connection.Open();
-                    string query = "SELECT * FROM Questions WHERE SubjectCode = @code ORDER BY QuestionNo";
-                    using (var command = new SqliteCommand(query, connection))
+                    string imgPath = reader["ImagePath"] != DBNull.Value ? reader["ImagePath"]?.ToString() ?? string.Empty : string.Empty;
+                    byte[]? imgBytes = reader["ImageData"] != DBNull.Value ? (byte[])reader["ImageData"] : null;
+                    int correctAns = reader["CorrectAnswer"] != DBNull.Value ? Convert.ToInt32(reader["CorrectAnswer"]) : 0;
+
+                    _allQuestions.Add(new QuestionModel
                     {
-                        command.Parameters.AddWithValue("@code", _subject.SubjectCode);
-                        using (var reader = command.ExecuteReader())
-                        {
-                            while (reader.Read())
-                            {
-                                string imgPath = "";
-                                try { imgPath = reader["ImagePath"] != DBNull.Value ? reader["ImagePath"].ToString() : ""; } catch { }
-
-                                int correctAns = 0;
-                                try { correctAns = reader["CorrectAnswer"] != DBNull.Value ? Convert.ToInt32(reader["CorrectAnswer"]) : 0; } catch { }
-
-                                _allQuestions.Add(new QuestionModel
-                                {
-                                    QuestionNo = Convert.ToInt32(reader["QuestionNo"]),
-                                    QuestionText = reader["QuestionText"].ToString(),
-                                    Choice1 = reader["Choice1"].ToString(),
-                                    Choice2 = reader["Choice2"].ToString(),
-                                    Choice3 = reader["Choice3"].ToString(),
-                                    Choice4 = reader["Choice4"].ToString(),
-                                    ImagePath = imgPath,
-                                    CorrectAnswer = correctAns
-                                });
-                            }
-                        }
-                    }
+                        QuestionNo = reader["QuestionNo"] != DBNull.Value ? Convert.ToInt32(reader["QuestionNo"]) : 0,
+                        QuestionText = reader["QuestionText"]?.ToString() ?? string.Empty,
+                        Choice1 = reader["Choice1"]?.ToString() ?? string.Empty,
+                        Choice2 = reader["Choice2"]?.ToString() ?? string.Empty,
+                        Choice3 = reader["Choice3"]?.ToString() ?? string.Empty,
+                        Choice4 = reader["Choice4"]?.ToString() ?? string.Empty,
+                        ImagePath = imgPath,
+                        ImageData = imgBytes,
+                        CorrectAnswer = correctAns
+                    });
                 }
             }
             catch { }
 
-            if (_allQuestions.Count == 0)
+            if (_allQuestions.Count > 0)
             {
-                for (int i = 1; i <= _subject.TotalQuestions; i++)
+                _hasRealQuestions = true;
+            }
+            else
+            {
+                int sampleCount = Math.Clamp(_subject.TotalQuestions > 0 ? _subject.TotalQuestions : 10, 1, 100);
+                for (int i = 1; i <= sampleCount; i++)
                 {
                     _allQuestions.Add(new QuestionModel
                     {
                         QuestionNo = i,
-                        QuestionText = $"พิจารณาข้อมูลต่อไปนี้ แล้วตอบคำถามข้อที่ {i} (ข้อมูลจำลอง)",
+                        QuestionText = $"พิจารณาข้อมูลต่อไปนี้ แล้วตอบคำถามข้อที่ {i} (ตัวอย่าง - ยังไม่มีข้อสอบในคลัง)",
                         Choice1 = "คำตอบที่ 1",
                         Choice2 = "คำตอบที่ 2",
                         Choice3 = "คำตอบที่ 3",
                         Choice4 = "คำตอบที่ 4",
-                        ImagePath = "",
                         CorrectAnswer = (i % 4) + 1
                     });
                 }
             }
         }
 
-        // ==========================================
-        // 🌟 Event กดปุ่มสุ่มชุดข้อสอบ
-        // ==========================================
-        private void BtnGenerate_Click(object sender, RoutedEventArgs e)
+        private bool TryGetValidSetCount(out int setCount)
         {
-            // 1. ล้างเฉลยของเก่าทิ้งทั้งหมดก่อน เพื่อกันชุดที่เกินมาค้างในระบบ
-            ClearOldAnswerKeys();
-
-            // 2. สร้างพรีวิวและบันทึกชุดใหม่ลงไป
-            GeneratePreview(saveToDatabase: true);
-
-            MessageBox.Show("สุ่มชุดข้อสอบและบันทึกเฉลยลงระบบเรียบร้อยแล้ว!\nสามารถนำไปปริ้นท์และใช้ตรวจได้ทันที", "สร้างชุดข้อสอบสำเร็จ", MessageBoxButton.OK, MessageBoxImage.Information);
+            if (!int.TryParse(TxtSetCount.Text.Trim(), out setCount) || setCount < 1 || setCount > 6)
+            {
+                MessageBox.Show("จำนวนชุดข้อสอบต้องเป็นตัวเลขระหว่าง 1 ถึง 6 ชุด (ตามช่องรหัสชุดข้อสอบในกระดาษคำตอบ OMR)", "แจ้งเตือน", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return false;
+            }
+            return true;
         }
 
-        // ==========================================
-        // 🌟 Event กดปุ่มล้างชุดข้อสอบ (Reset)
-        // ==========================================
+        private void BtnUpdatePreview_Click(object sender, RoutedEventArgs e)
+        {
+            if (!TryGetValidSetCount(out _)) return;
+            GeneratePreview(reshuffle: false, saveToDatabase: false);
+        }
+
+        private void BtnGenerate_Click(object sender, RoutedEventArgs e)
+        {
+            if (!TryGetValidSetCount(out _)) return;
+
+            if (!_hasRealQuestions)
+            {
+                MessageBox.Show("ยังไม่มีข้อสอบจริงในคลังข้อสอบของวิชานี้!\nกรุณาเพิ่มข้อสอบในเมนู 'จัดการข้อสอบ' ก่อนสุ่มชุดและบันทึกเฉลย", "ไม่พบข้อสอบ", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            int invalidAnswerCount = _allQuestions.Count(q => q.CorrectAnswer < 1 || q.CorrectAnswer > 4);
+            if (invalidAnswerCount > 0)
+            {
+                var confirm = MessageBox.Show(
+                    $"พบข้อสอบจำนวน {invalidAnswerCount} ข้อ ที่ยังไม่ได้กำหนดเฉลย (1-4)\nต้องการดำเนินการสุ่มและบันทึกเฉลยต่อหรือไม่?",
+                    "คำเตือนเฉลยไม่ครบ", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                if (confirm != MessageBoxResult.Yes) return;
+            }
+
+            ClearOldAnswerKeys();
+            GeneratePreview(reshuffle: true, saveToDatabase: true);
+
+            MessageBox.Show("สุ่มชุดข้อสอบและบันทึกเฉลยลงระบบเรียบร้อยแล้ว!\nสามารถนำไปพิมพ์และใช้ตรวจได้ทันที", "สร้างชุดข้อสอบสำเร็จ", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+
         private void BtnClearSets_Click(object sender, RoutedEventArgs e)
         {
             if (MessageBox.Show("คุณต้องการล้างชุดข้อสอบที่สุ่มไว้ทั้งหมดใช่หรือไม่?\n\n(ระบบจะกลับไปเริ่มต้นที่ 1 ชุด และลบเฉลยที่บันทึกไว้ออกทั้งหมด)", "ยืนยันการรีเซ็ต", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes)
             {
                 ClearOldAnswerKeys();
+                _generatedSets.Clear();
                 TxtSetCount.Text = "1";
-                GeneratePreview(saveToDatabase: false);
+                GeneratePreview(reshuffle: true, saveToDatabase: false);
                 MessageBox.Show("ล้างข้อมูลชุดข้อสอบเรียบร้อยแล้ว", "สำเร็จ", MessageBoxButton.OK, MessageBoxImage.Information);
             }
         }
 
-        // ==========================================
-        // 🌟 ฟังก์ชันจัดการฐานข้อมูล AnswerKeys
-        // ==========================================
         private void ClearOldAnswerKeys()
         {
             try
             {
-                using (var connection = new SqliteConnection($"Data Source={_dbPath}"))
-                {
-                    connection.Open();
+                using var connection = new SqliteConnection($"Data Source={_dbPath}");
+                connection.Open();
+                SchoolDatabaseService.EnsureSchema(connection);
 
-                    // สร้างตารางเผื่อไว้กรณีที่รันครั้งแรกและตารางยังไม่ถูกสร้าง
-                    string createTableQuery = @"
-                        CREATE TABLE IF NOT EXISTS AnswerKeys (
-                            SubjectCode TEXT NOT NULL,
-                            TestSet INTEGER NOT NULL,
-                            Answers TEXT NOT NULL,
-                            PRIMARY KEY(SubjectCode, TestSet)
-                        )";
-                    using (var createCmd = new SqliteCommand(createTableQuery, connection))
-                    {
-                        createCmd.ExecuteNonQuery();
-                    }
-
-                    // ลบเฉลยเดิมเฉพาะวิชานี้ทิ้ง
-                    string query = "DELETE FROM AnswerKeys WHERE SubjectCode = @code";
-                    using (var command = new SqliteCommand(query, connection))
-                    {
-                        command.Parameters.AddWithValue("@code", _subject.SubjectCode);
-                        command.ExecuteNonQuery();
-                    }
-                }
+                string query = "DELETE FROM AnswerKeys WHERE SubjectCode = @code";
+                using var command = new SqliteCommand(query, connection);
+                command.Parameters.AddWithValue("@code", _subject.SubjectCode);
+                command.ExecuteNonQuery();
             }
             catch (Exception ex)
             {
@@ -187,292 +222,266 @@ namespace StudentTest.Views
 
             try
             {
-                using (var connection = new SqliteConnection($"Data Source={_dbPath}"))
-                {
-                    connection.Open();
-                    string query = @"
-                        INSERT INTO AnswerKeys (SubjectCode, TestSet, Answers) 
-                        VALUES (@code, @set, @answers)
-                        ON CONFLICT(SubjectCode, TestSet) 
-                        DO UPDATE SET Answers = @answers;";
+                using var connection = new SqliteConnection($"Data Source={_dbPath}");
+                connection.Open();
+                string query = @"
+                    INSERT INTO AnswerKeys (SubjectCode, TestSet, Answers)
+                    VALUES (@code, @set, @answers)
+                    ON CONFLICT(SubjectCode, TestSet)
+                    DO UPDATE SET Answers = @answers;";
 
-                    using (var command = new SqliteCommand(query, connection))
-                    {
-                        command.Parameters.AddWithValue("@code", subjectCode);
-                        command.Parameters.AddWithValue("@set", testSetNumber);
-                        command.Parameters.AddWithValue("@answers", answerString);
-                        command.ExecuteNonQuery();
-                    }
-                }
+                using var command = new SqliteCommand(query, connection);
+                command.Parameters.AddWithValue("@code", subjectCode);
+                command.Parameters.AddWithValue("@set", testSetNumber);
+                command.Parameters.AddWithValue("@answers", answerString);
+                command.ExecuteNonQuery();
             }
-            catch { }
+            catch (Exception ex)
+            {
+                MessageBox.Show("ไม่สามารถบันทึกเฉลยลงฐานข้อมูลได้: " + ex.Message, "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
         }
 
-        // ==========================================
-        // 🌟 สร้างบาร์โค้ด
-        // ==========================================
-        private StackPanel CreateBarcodeSection(string barcodeData)
+        private FrameworkElement CreateCoverPageElement(int setIndex)
         {
-            StackPanel wrapper = new StackPanel { Orientation = Orientation.Vertical, HorizontalAlignment = HorizontalAlignment.Right };
+            StackPanel coverPanel = new StackPanel { Width = 714, Margin = new Thickness(40, 40, 40, 80) };
 
-            StackPanel bars = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-            Random rnd = new Random(barcodeData.GetHashCode());
-
-            for (int i = 0; i < 35; i++)
+            if (_schoolLogo != null)
             {
-                int barWidth = rnd.Next(1, 3);
-                int spaceWidth = rnd.Next(1, 3);
-                bars.Children.Add(new Rectangle { Width = barWidth, Height = 25, Fill = Brushes.Black, Margin = new Thickness(0, 0, spaceWidth, 0) });
+                Image logoImg = new Image { Source = _schoolLogo, Width = 110, Height = 110, Margin = new Thickness(0, 0, 0, 10), HorizontalAlignment = HorizontalAlignment.Center };
+                coverPanel.Children.Add(logoImg);
+            }
+            else
+            {
+                System.Windows.Shapes.Path fallbackLogo = new System.Windows.Shapes.Path
+                {
+                    Data = (Geometry)FindResource("IconSchool"),
+                    Fill = Brushes.DarkBlue,
+                    Width = 54,
+                    Height = 54,
+                    Stretch = Stretch.Uniform,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    Margin = new Thickness(0, 10, 0, 14)
+                };
+                coverPanel.Children.Add(fallbackLogo);
             }
 
-            TextBlock bcText = new TextBlock
+            coverPanel.Children.Add(new TextBlock { Text = _schoolName, FontSize = 24, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 20) });
+
+            Border box1 = new Border { BorderBrush = Brushes.Black, BorderThickness = new Thickness(1), Padding = new Thickness(20), Margin = new Thickness(0, 0, 0, 8) };
+            Grid grid1 = new Grid();
+            grid1.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid1.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid1.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            grid1.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+            TextBlock t1 = new TextBlock { Text = "ชื่อ-สกุล ......................................................................", Margin = new Thickness(0, 0, 0, 15), FontSize = 14, FontWeight = FontWeights.Bold };
+            Grid.SetRow(t1, 0); Grid.SetColumn(t1, 0); grid1.Children.Add(t1);
+            TextBlock t2 = new TextBlock { Text = "เลขที่นั่งสอบ .........................................................", Margin = new Thickness(0, 0, 0, 15), FontSize = 14, FontWeight = FontWeights.Bold };
+            Grid.SetRow(t2, 0); Grid.SetColumn(t2, 1); grid1.Children.Add(t2);
+            TextBlock t3 = new TextBlock { Text = "สถานที่สอบ ...................................................................", FontSize = 14, FontWeight = FontWeights.Bold };
+            Grid.SetRow(t3, 1); Grid.SetColumn(t3, 0); grid1.Children.Add(t3);
+            TextBlock t4 = new TextBlock { Text = "ห้องสอบ ................................................................", FontSize = 14, FontWeight = FontWeights.Bold };
+            Grid.SetRow(t4, 1); Grid.SetColumn(t4, 1); grid1.Children.Add(t4);
+
+            box1.Child = grid1;
+            coverPanel.Children.Add(box1);
+
+            Border box2 = new Border { BorderBrush = Brushes.Black, BorderThickness = new Thickness(1), Padding = new Thickness(20, 25, 20, 25), Margin = new Thickness(0, 0, 0, 8) };
+            StackPanel sp2 = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
+            sp2.Children.Add(new TextBlock { Text = $"รหัสวิชา {_subject.SubjectCode}   วิชา {_subject.SubjectName}", FontSize = 18, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 10) });
+            sp2.Children.Add(new TextBlock { Text = $"ระดับชั้น {_subject.ClassLevel}   ภาคเรียนที่ {_termYearDisplay}", FontSize = 15, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 10) });
+            sp2.Children.Add(new TextBlock { Text = $"แบบทดสอบมีทั้งหมด {_allQuestions.Count} ข้อ", FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 5) });
+            sp2.Children.Add(new TextBlock { Text = "( ให้นักเรียนตรวจสอบความครบถ้วนก่อนเริ่มทำข้อสอบ )", FontSize = 14, Foreground = Brushes.Gray, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 15) });
+            sp2.Children.Add(new TextBlock { Text = $"รหัสชุดข้อสอบ: ชุดที่ {setIndex}", FontSize = 18, FontWeight = FontWeights.Bold, Foreground = Brushes.Red, HorizontalAlignment = HorizontalAlignment.Center });
+            box2.Child = sp2;
+            coverPanel.Children.Add(box2);
+
+            Border box3 = new Border { BorderBrush = Brushes.Black, BorderThickness = new Thickness(1), Padding = new Thickness(20), Margin = new Thickness(0, 0, 0, 8) };
+            StackPanel sp3 = new StackPanel();
+            sp3.Children.Add(new TextBlock { Text = "คำชี้แจง", FontSize = 16, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 10) });
+
+            string[] rules =
             {
-                Text = $"*{barcodeData}*",
-                FontSize = 10,
-                FontFamily = new FontFamily("Consolas"),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Margin = new Thickness(0, 2, 0, 0)
+                "1. ห้ามเปิดข้อสอบก่อนได้รับอนุญาตจากกรรมการคุมสอบ",
+                "2. ให้เขียนชื่อ-สกุล เลขที่นั่งสอบ สถานที่สอบ และห้องสอบ ลงในกล่องด้านบนของปกข้อสอบ",
+                "3. ตรวจสอบข้อมูลในกระดาษคำตอบว่าถูกต้องตรงกับข้อมูลของตนเองหรือไม่ หากไม่ถูกต้องให้รีบแจ้งกรรมการคุมสอบ",
+                "4. ให้ใช้ดินสอดำ 2B ระบายวงกลมตัวเลือกในกระดาษคำตอบให้เต็มวง และระบายรหัสชุดข้อสอบให้ตรงกับปก",
+                "5. ห้ามนำแบบทดสอบและกระดาษคำตอบออกจากห้องสอบโดยเด็ดขาด",
+                "6. ไม่อนุญาตให้ผู้เข้าสอบออกจากห้องสอบก่อนหมดเวลาสอบ และต้องได้รับอนุญาตจากกรรมการคุมสอบ"
             };
 
-            wrapper.Children.Add(bars);
-            wrapper.Children.Add(bcText);
-            return wrapper;
+            foreach (var r in rules)
+            {
+                sp3.Children.Add(new TextBlock
+                {
+                    Text = r,
+                    FontSize = 14,
+                    Margin = new Thickness(15, 0, 0, 8),
+                    TextWrapping = TextWrapping.Wrap,
+                    Language = System.Windows.Markup.XmlLanguage.GetLanguage("th-TH")
+                });
+            }
+            box3.Child = sp3;
+            coverPanel.Children.Add(box3);
+
+            Border box4 = new Border { BorderBrush = Brushes.Black, BorderThickness = new Thickness(1), Padding = new Thickness(15) };
+            StackPanel sp4 = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
+            sp4.Children.Add(new TextBlock { Text = $"เอกสารนี้เป็นเอกสารสงวนสิทธิ์ของ {_schoolName}", FontSize = 14, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 5) });
+            sp4.Children.Add(new TextBlock { Text = "ห้ามเผยแพร่ อ้างอิง หรือเฉลย ก่อนได้รับอนุญาต", FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center });
+            box4.Child = sp4;
+            coverPanel.Children.Add(box4);
+
+            return coverPanel;
         }
 
-        // ==========================================
-        // 🌟 สร้างเอกสารแบบ Fixed Document
-        // ==========================================
-        private void GeneratePreview(bool saveToDatabase = true)
+        private FrameworkElement CreateExamHeaderElement(string examType, string examTime, int setIndex, int pageNo, int totalPages)
+        {
+            StackPanel headerPanel = new StackPanel { Width = 714 };
+
+            Border mainBox = new Border { BorderBrush = Brushes.Black, BorderThickness = new Thickness(1) };
+            Grid headerGrid = new Grid();
+            headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(90) });
+            headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            Border logoBorder = new Border { BorderBrush = Brushes.Black, BorderThickness = new Thickness(0, 0, 1, 0), Padding = new Thickness(6) };
+            if (_schoolLogo != null)
+            {
+                logoBorder.Child = new Image { Source = _schoolLogo, Width = 64, Height = 64, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            }
+            else
+            {
+                logoBorder.Child = new TextBlock { Text = "LOGO", FontSize = 16, Foreground = Brushes.Gray, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            }
+            Grid.SetColumn(logoBorder, 0);
+            headerGrid.Children.Add(logoBorder);
+
+            StackPanel infoPanel = new StackPanel { Margin = new Thickness(12, 6, 12, 6) };
+
+            Grid r1 = new Grid { Margin = new Thickness(0, 0, 0, 4) };
+            r1.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            r1.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            TextBlock typeTxt = new TextBlock { Text = $"{_schoolName} — แบบทดสอบวัดผล{examType}", FontWeight = FontWeights.Bold, FontSize = 13 };
+            TextBlock termTxt = new TextBlock { Text = $"ภาคเรียนที่ {_termYearDisplay} | หน้า {pageNo}/{totalPages}", FontSize = 12 };
+            Grid.SetColumn(typeTxt, 0); Grid.SetColumn(termTxt, 1);
+            r1.Children.Add(typeTxt); r1.Children.Add(termTxt);
+            infoPanel.Children.Add(r1);
+
+            Grid r2 = new Grid { Margin = new Thickness(0, 0, 0, 4) };
+            r2.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            r2.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            TextBlock subjTxt = new TextBlock { Text = $"รายวิชา {_subject.SubjectName} ({_subject.SubjectCode})", FontSize = 12 };
+            TextBlock classTxt = new TextBlock { Text = $"ระดับชั้น {_subject.ClassLevel}", FontSize = 12 };
+            Grid.SetColumn(subjTxt, 0); Grid.SetColumn(classTxt, 1);
+            r2.Children.Add(subjTxt); r2.Children.Add(classTxt);
+            infoPanel.Children.Add(r2);
+
+            Grid r3 = new Grid();
+            r3.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            r3.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            TextBlock qtyTxt = new TextBlock { Text = $"จำนวน {_allQuestions.Count} ข้อ | เวลา {examTime} นาที | ผู้ออกข้อสอบ {_teacherName}", FontSize = 12 };
+            TextBlock setTxt = new TextBlock { Text = $"ชุดที่ {setIndex}", FontWeight = FontWeights.Bold, Foreground = Brushes.Red, FontSize = 13 };
+            Grid.SetColumn(qtyTxt, 0); Grid.SetColumn(setTxt, 1);
+            r3.Children.Add(qtyTxt); r3.Children.Add(setTxt);
+            infoPanel.Children.Add(r3);
+
+            Grid.SetColumn(infoPanel, 1);
+            headerGrid.Children.Add(infoPanel);
+            mainBox.Child = headerGrid;
+            headerPanel.Children.Add(mainBox);
+
+            if (pageNo == 1)
+            {
+                Border instBox = new Border { BorderBrush = Brushes.Black, BorderThickness = new Thickness(1, 0, 1, 1), Padding = new Thickness(10, 4, 10, 4) };
+                instBox.Child = new TextBlock
+                {
+                    Text = $"คำชี้แจง: {TxtInstruction.Text.Trim()}",
+                    FontSize = 11.5,
+                    TextWrapping = TextWrapping.Wrap
+                };
+                headerPanel.Children.Add(instBox);
+            }
+
+            return headerPanel;
+        }
+
+        private void GeneratePreview(bool reshuffle = true, bool saveToDatabase = true)
         {
             int setCount = 1;
-            if (int.TryParse(TxtSetCount.Text, out int parsed)) setCount = parsed > 0 ? parsed : 1;
+            if (int.TryParse(TxtSetCount.Text.Trim(), out int parsed))
+            {
+                setCount = Math.Clamp(parsed, 1, 6);
+            }
 
             string examType = "กลางภาค";
             if (RbExamUnit.IsChecked == true) examType = "ท้ายหน่วย";
             else if (RbExamFinal.IsChecked == true) examType = "ปลายภาค";
+
+            string examTime = int.TryParse(TxtExamTime.Text.Trim(), out int mins) && mins > 0 ? mins.ToString() : "60";
 
             FixedDocument masterFixedDoc = new FixedDocument();
             masterFixedDoc.DocumentPaginator.PageSize = new Size(794, 1123);
 
             for (int setIndex = 1; setIndex <= setCount; setIndex++)
             {
-                FlowDocument setDoc = new FlowDocument();
-                setDoc.PagePadding = new Thickness(40, 40, 40, 80);
-                setDoc.PageWidth = 794;
-                setDoc.PageHeight = 1123;
-                setDoc.ColumnWidth = 794;
-                setDoc.FontFamily = new FontFamily("Tahoma");
-                setDoc.FontSize = 14;
-                setDoc.Background = Brushes.White;
-                setDoc.TextAlignment = TextAlignment.Left;
-
-                // ================== สร้างหน้าปก ==================
-                StackPanel coverPanel = new StackPanel { Margin = new Thickness(10) };
-
-                if (_schoolLogo != null)
-                {
-                    Image logoImg = new Image { Source = _schoolLogo, Width = 120, Height = 120, Margin = new Thickness(0, 0, 0, 10), HorizontalAlignment = HorizontalAlignment.Center };
-                    coverPanel.Children.Add(logoImg);
-                }
-                else
-                {
-                    TextBlock fallbackLogo = new TextBlock { Text = "❖ ❖ ❖", FontSize = 30, Foreground = Brushes.DarkBlue, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 10) };
-                    coverPanel.Children.Add(fallbackLogo);
-                }
-
-                TextBlock schoolNameTitle = new TextBlock { Text = _schoolName, FontSize = 24, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 20) };
-                coverPanel.Children.Add(schoolNameTitle);
-
-                Border box1 = new Border { BorderBrush = Brushes.Black, BorderThickness = new Thickness(1), Padding = new Thickness(20), Margin = new Thickness(0, 0, 0, 5) };
-                Grid grid1 = new Grid();
-                grid1.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                grid1.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                grid1.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-                grid1.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-
-                TextBlock t1 = new TextBlock { Text = "ชื่อ-สกุล ..........................................................................", Margin = new Thickness(0, 0, 0, 15), FontSize = 14, FontWeight = FontWeights.Bold };
-                Grid.SetRow(t1, 0); Grid.SetColumn(t1, 0); grid1.Children.Add(t1);
-
-                TextBlock t2 = new TextBlock { Text = "เลขที่นั่งสอบ ..............................................................", Margin = new Thickness(0, 0, 0, 15), FontSize = 14, FontWeight = FontWeights.Bold };
-                Grid.SetRow(t2, 0); Grid.SetColumn(t2, 1); grid1.Children.Add(t2);
-
-                TextBlock t3 = new TextBlock { Text = "สถานที่สอบ .......................................................................", FontSize = 14, FontWeight = FontWeights.Bold };
-                Grid.SetRow(t3, 1); Grid.SetColumn(t3, 0); grid1.Children.Add(t3);
-
-                TextBlock t4 = new TextBlock { Text = "ห้องสอบ .....................................................................", FontSize = 14, FontWeight = FontWeights.Bold };
-                Grid.SetRow(t4, 1); Grid.SetColumn(t4, 1); grid1.Children.Add(t4);
-
-                box1.Child = grid1;
-                coverPanel.Children.Add(box1);
-
-                Border box2 = new Border { BorderBrush = Brushes.Black, BorderThickness = new Thickness(1), Padding = new Thickness(20, 30, 20, 30), Margin = new Thickness(0, 0, 0, 5) };
-                StackPanel sp2 = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
-                sp2.Children.Add(new TextBlock { Text = $"รหัสวิชา {_subject.SubjectCode}   วิชา {_subject.SubjectName}", FontSize = 18, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 15) });
-                sp2.Children.Add(new TextBlock { Text = $"แบบทดสอบมีทั้งหมด {_allQuestions.Count} ข้อ", FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 5) });
-                sp2.Children.Add(new TextBlock { Text = $"( ให้นักเรียนตรวจสอบความครบถ้วนก่อนเริ่มทำข้อสอบ )", FontSize = 14, Foreground = Brushes.Gray, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 15) });
-                sp2.Children.Add(new TextBlock { Text = $"รหัสชุดข้อสอบ: ชุดที่ {setIndex}", FontSize = 18, FontWeight = FontWeights.Bold, Foreground = Brushes.Red, HorizontalAlignment = HorizontalAlignment.Center });
-                box2.Child = sp2;
-                coverPanel.Children.Add(box2);
-
-                Border box3 = new Border { BorderBrush = Brushes.Black, BorderThickness = new Thickness(1), Padding = new Thickness(20), Margin = new Thickness(0, 0, 0, 5) };
-                StackPanel sp3 = new StackPanel();
-                sp3.Children.Add(new TextBlock { Text = "คำชี้แจง", FontSize = 16, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 10) });
-
-                string[] rules = {
-                    "1. ห้ามเปิดข้อสอบก่อนได้รับอนุญาตจากกรรมการคุมสอบ",
-                    "2. ให้เขียนชื่อ-สกุล เลขที่นั่งสอบ สถานที่สอบ และห้องสอบ ลงในกล่องด้านบนของปกข้อสอบ",
-                    "3. ตรวจสอบข้อมูลในกระดาษคำตอบว่าถูกต้องตรงกับข้อมูลของตนเองหรือไม่ หากไม่ถูกต้องให้รีบแจ้งกรรมการคุมสอบ",
-                    "4. ให้ใช้ดินสอดำ 2B ระบายวงกลมตัวเลือกในกระดาษคำตอบให้เต็มวง และระบายรหัสชุดข้อสอบให้ตรงกับปก",
-                    "5. ห้ามนำแบบทดสอบและกระดาษคำตอบออกจากห้องสอบโดยเด็ดขาด",
-                    "6. ไม่อนุญาตให้ผู้เข้าสอบออกจากห้องสอบก่อนหมดเวลาสอบ และต้องได้รับอนุญาตจากกรรมการคุมสอบ"
-                };
-
-                foreach (var r in rules)
-                {
-                    sp3.Children.Add(new TextBlock
-                    {
-                        Text = r,
-                        FontSize = 14,
-                        Margin = new Thickness(15, 0, 0, 8),
-                        TextWrapping = TextWrapping.Wrap,
-                        Language = System.Windows.Markup.XmlLanguage.GetLanguage("th-TH")
-                    });
-                }
-                box3.Child = sp3;
-                coverPanel.Children.Add(box3);
-
-                Border box4 = new Border { BorderBrush = Brushes.Black, BorderThickness = new Thickness(1), Padding = new Thickness(15) };
-                StackPanel sp4 = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
-                sp4.Children.Add(new TextBlock { Text = $"เอกสารนี้เป็นเอกสารสงวนสิทธิ์ของ {_schoolName}", FontSize = 14, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 5) });
-                sp4.Children.Add(new TextBlock { Text = "ห้ามเผยแพร่ อ้างอิง หรือเฉลย ก่อนได้รับอนุญาต", FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center });
-                box4.Child = sp4;
-                coverPanel.Children.Add(box4);
-
-                setDoc.Blocks.Add(new BlockUIContainer(coverPanel));
-
-                Paragraph startExamBreak = new Paragraph();
-                startExamBreak.BreakPageBefore = true;
-                setDoc.Blocks.Add(startExamBreak);
-
-                // ================== สร้างหัวกระดาษหน้าข้อสอบ ==================
-                StackPanel headerPanel = new StackPanel();
-                TextBlock topText = new TextBlock { Text = $"โรงเรียน {_schoolName}", HorizontalAlignment = HorizontalAlignment.Right, FontWeight = FontWeights.Bold, FontSize = 15, Margin = new Thickness(0, 0, 0, 5) };
-                headerPanel.Children.Add(topText);
-
-                Border mainBox = new Border { BorderBrush = Brushes.Black, BorderThickness = new Thickness(1) };
-                Grid headerGrid = new Grid();
-                headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(120) });
-                headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-                Border logoBorder = new Border { BorderBrush = Brushes.Black, BorderThickness = new Thickness(0, 0, 1, 0), Padding = new Thickness(10) };
-                if (_schoolLogo != null)
-                {
-                    logoBorder.Child = new Image { Source = _schoolLogo, Width = 80, Height = 80, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-                }
-                else
-                {
-                    logoBorder.Child = new TextBlock { Text = "LOGO", FontSize = 20, Foreground = Brushes.Gray, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-                }
-                Grid.SetColumn(logoBorder, 0);
-                headerGrid.Children.Add(logoBorder);
-
-                StackPanel infoPanel = new StackPanel { Margin = new Thickness(15, 10, 15, 10) };
-                Grid r1 = new Grid { Margin = new Thickness(0, 0, 0, 8) };
-                r1.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                r1.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                TextBlock typeTxt = new TextBlock { Text = $"แบบทดสอบวัดผล {examType}", FontWeight = FontWeights.Bold };
-                TextBlock termTxt = new TextBlock { Text = "ภาคเรียนที่ 1/2569" };
-                Grid.SetColumn(typeTxt, 0); Grid.SetColumn(termTxt, 1);
-                r1.Children.Add(typeTxt); r1.Children.Add(termTxt);
-                infoPanel.Children.Add(r1);
-
-                Grid r2 = new Grid { Margin = new Thickness(0, 0, 0, 8) };
-                r2.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                r2.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                TextBlock subjTxt = new TextBlock { Text = $"รายวิชา  {_subject.SubjectName}        รหัสวิชา  {_subject.SubjectCode}" };
-                TextBlock classTxt = new TextBlock { Text = $"ชั้นมัธยมศึกษาปีที่ 4" };
-                Grid.SetColumn(subjTxt, 0); Grid.SetColumn(classTxt, 1);
-                r2.Children.Add(subjTxt); r2.Children.Add(classTxt);
-                infoPanel.Children.Add(r2);
-
-                TextBlock qtyTxt = new TextBlock { Text = $"แบบทดสอบทั้งหมด  {_allQuestions.Count}  ข้อ        คะแนนเต็ม  {_allQuestions.Count}  คะแนน        เวลา  60  นาที", Margin = new Thickness(0, 0, 0, 8) };
-                infoPanel.Children.Add(qtyTxt);
-
-                Grid r4 = new Grid { Margin = new Thickness(0, 0, 0, 0) };
-                r4.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                r4.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                r4.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-                TextBlock teacherTxt = new TextBlock { Text = $"ผู้ออกข้อสอบ {_teacherName}" };
-                TextBlock setTxt = new TextBlock { Text = $"รหัสชุดข้อสอบ: ชุดที่ {setIndex}", FontWeight = FontWeights.Bold, Foreground = Brushes.Red, HorizontalAlignment = HorizontalAlignment.Right };
-
-                Grid.SetColumn(teacherTxt, 0);
-                Grid.SetColumn(setTxt, 2);
-                r4.Children.Add(teacherTxt);
-                r4.Children.Add(setTxt);
-                infoPanel.Children.Add(r4);
-
-                Grid.SetColumn(infoPanel, 1);
-                headerGrid.Children.Add(infoPanel);
-                mainBox.Child = headerGrid;
-                headerPanel.Children.Add(mainBox);
-
-                Border instBox = new Border { BorderBrush = Brushes.Black, BorderThickness = new Thickness(1, 0, 1, 1), Padding = new Thickness(15, 10, 15, 10), Margin = new Thickness(0, 0, 0, 10) };
-                StackPanel instPanel = new StackPanel();
-                instPanel.Children.Add(new TextBlock { Text = "คำชี้แจง", FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 5) });
-                instPanel.Children.Add(new TextBlock { Text = $"  1. ข้อสอบแบบปรนัย {_allQuestions.Count} ข้อ" });
-                instPanel.Children.Add(new TextBlock { Text = $"  2. {TxtInstruction.Text}" });
-                instBox.Child = instPanel;
-                headerPanel.Children.Add(instBox);
-
-                setDoc.Blocks.Add(new BlockUIContainer(headerPanel));
-
-                // =======================================================
-                // 🚀 สุ่มข้อสอบและดึงเฉลยบันทึกลง Database (ถ้าโหมดบันทึกเปิดอยู่)
-                // =======================================================
                 List<QuestionModel> currentSetQuestions;
+                if (!reshuffle && _generatedSets.TryGetValue(setIndex, out var cachedSet))
+                {
+                    currentSetQuestions = cachedSet;
+                }
+                else
+                {
+                    currentSetQuestions = setIndex == 1
+                        ? _allQuestions.ToList()
+                        : _allQuestions.OrderBy(_ => _rng.Next()).ToList();
+                    _generatedSets[setIndex] = currentSetQuestions;
+                }
 
-                if (setIndex == 1) currentSetQuestions = _allQuestions.ToList();
-                else currentSetQuestions = _allQuestions.OrderBy(q => _rng.Next()).ToList();
-
-                if (saveToDatabase)
+                if (saveToDatabase && _hasRealQuestions)
                 {
                     List<int> correctAnswers = currentSetQuestions.Select(q => q.CorrectAnswer).ToList();
                     SaveAnswerKeyToDatabase(_subject.SubjectCode, setIndex, correctAnswers);
                 }
-                // =======================================================
 
-                Table qTable = new Table();
-                qTable.CellSpacing = 10;
-                qTable.Columns.Add(new TableColumn { Width = new GridLength(1, GridUnitType.Star) });
-                qTable.Columns.Add(new TableColumn { Width = new GridLength(1, GridUnitType.Star) });
-                TableRowGroup rg = new TableRowGroup();
-                qTable.RowGroups.Add(rg);
-
-                int half = (int)Math.Ceiling(currentSetQuestions.Count / 2.0);
-
-                for (int i = 0; i < half; i++)
-                {
-                    TableRow row = new TableRow();
-                    row.Cells.Add(CreateQuestionCell(currentSetQuestions[i], i + 1));
-                    if (i + half < currentSetQuestions.Count)
-                    {
-                        row.Cells.Add(CreateQuestionCell(currentSetQuestions[i + half], i + half + 1));
-                    }
-                    else
-                    {
-                        row.Cells.Add(new TableCell());
-                    }
-                    rg.Rows.Add(row);
-                }
-                setDoc.Blocks.Add(qTable);
-
-                // =======================================================
-                // 🚀 แปลง FlowDocument เป็น FixedDocument เพื่อประทับ Barcode
-                // =======================================================
                 string barcodeData = $"SET{setIndex}-{_subject.SubjectCode}";
 
-                IDocumentPaginatorSource idpSource = setDoc;
+                // 1) หน้าปก (FixedPage แยก 1 หน้า)
+                FixedPage coverFixedPage = new FixedPage { Width = 794, Height = 1123, Background = Brushes.White };
+                FrameworkElement coverEl = CreateCoverPageElement(setIndex);
+                FixedPage.SetLeft(coverEl, 0);
+                FixedPage.SetTop(coverEl, 0);
+                coverFixedPage.Children.Add(coverEl);
+
+                StackPanel coverBarcode = BarcodeHelper.CreateCode39Visual(barcodeData, barHeight: 24, narrowWidth: 1.0, wideWidth: 2.2, fontSize: 9);
+                FixedPage.SetRight(coverBarcode, 40);
+                FixedPage.SetBottom(coverBarcode, 25);
+                coverFixedPage.Children.Add(coverBarcode);
+
+                PageContent coverPageContent = new PageContent();
+                ((System.Windows.Markup.IAddChild)coverPageContent).AddChild(coverFixedPage);
+                masterFixedDoc.Pages.Add(coverPageContent);
+
+                // 2) หน้าข้อสอบ (FlowDocument 2 คอลัมน์เรียงตามหน้าจริง ไม่สลับข้อข้ามหน้า)
+                FlowDocument questionDoc = new FlowDocument
+                {
+                    PagePadding = new Thickness(40, 165, 40, 80),
+                    PageWidth = 794,
+                    PageHeight = 1123,
+                    ColumnWidth = 345,
+                    ColumnGap = 24,
+                    IsColumnWidthFlexible = false,
+                    FontFamily = new FontFamily("Tahoma"),
+                    FontSize = 13,
+                    Background = Brushes.White,
+                    TextAlignment = TextAlignment.Left
+                };
+
+                for (int i = 0; i < currentSetQuestions.Count; i++)
+                {
+                    questionDoc.Blocks.Add(CreateQuestionParagraph(currentSetQuestions[i], i + 1));
+                }
+
+                IDocumentPaginatorSource idpSource = questionDoc;
                 DocumentPaginator paginator = idpSource.DocumentPaginator;
                 paginator.PageSize = new Size(794, 1123);
                 paginator.ComputePageCount();
@@ -481,25 +490,31 @@ namespace StudentTest.Views
                 {
                     DocumentPage docPage = paginator.GetPage(pageIdx);
 
-                    FixedPage fixedPage = new FixedPage();
-                    fixedPage.Width = 794;
-                    fixedPage.Height = 1123;
-                    fixedPage.Background = Brushes.White;
+                    FixedPage fixedPage = new FixedPage { Width = 794, Height = 1123, Background = Brushes.White };
 
-                    Rectangle pageContentRect = new Rectangle();
-                    pageContentRect.Width = 794;
-                    pageContentRect.Height = 1123;
-                    pageContentRect.Fill = new VisualBrush(docPage.Visual)
+                    Rectangle pageContentRect = new Rectangle
                     {
-                        Stretch = Stretch.None,
-                        AlignmentX = AlignmentX.Left,
-                        AlignmentY = AlignmentY.Top
+                        Width = 794,
+                        Height = 1123,
+                        Fill = new VisualBrush(docPage.Visual)
+                        {
+                            Stretch = Stretch.None,
+                            AlignmentX = AlignmentX.Left,
+                            AlignmentY = AlignmentY.Top
+                        }
                     };
                     fixedPage.Children.Add(pageContentRect);
 
-                    StackPanel barcodePanel = CreateBarcodeSection(barcodeData);
-                    FixedPage.SetLeft(barcodePanel, 794 - 150);
-                    FixedPage.SetTop(barcodePanel, 1123 - 70);
+                    // หัวข้อสอบเต็มความกว้างด้านบนทุกหน้า
+                    FrameworkElement headerEl = CreateExamHeaderElement(examType, examTime, setIndex, pageIdx + 1, paginator.PageCount);
+                    FixedPage.SetLeft(headerEl, 40);
+                    FixedPage.SetTop(headerEl, 25);
+                    fixedPage.Children.Add(headerEl);
+
+                    // บาร์โค้ด Code 39 มาตรฐานด้านล่างขวา
+                    StackPanel barcodePanel = BarcodeHelper.CreateCode39Visual(barcodeData, barHeight: 24, narrowWidth: 1.0, wideWidth: 2.2, fontSize: 9);
+                    FixedPage.SetRight(barcodePanel, 40);
+                    FixedPage.SetBottom(barcodePanel, 25);
                     fixedPage.Children.Add(barcodePanel);
 
                     PageContent fixedPageContent = new PageContent();
@@ -511,37 +526,30 @@ namespace StudentTest.Views
             DocViewer.Document = masterFixedDoc;
         }
 
-        // ==========================================
-        // 🌟 สร้างข้อสอบ 1 ข้อ (พร้อมรองรับรูปภาพ)
-        // ==========================================
-        private TableCell CreateQuestionCell(QuestionModel q, int displayNum)
+        private Paragraph CreateQuestionParagraph(QuestionModel q, int displayNum)
         {
-            TableCell cell = new TableCell { Padding = new Thickness(5, 5, 10, 20) };
-            Paragraph p = new Paragraph { KeepTogether = true, Margin = new Thickness(0) };
+            Paragraph p = new Paragraph
+            {
+                KeepTogether = true,
+                Margin = new Thickness(0, 0, 0, 14),
+                LineHeight = 19
+            };
 
             p.Inlines.Add(new Run($"{displayNum}. {q.QuestionText}\n") { FontWeight = FontWeights.Bold });
 
-            if (!string.IsNullOrEmpty(q.ImagePath) && System.IO.File.Exists(q.ImagePath))
+            BitmapImage? bmp = LoadQuestionBitmap(q);
+            if (bmp != null)
             {
-                try
+                Image img = new Image
                 {
-                    BitmapImage bmp = new BitmapImage();
-                    bmp.BeginInit();
-                    bmp.UriSource = new Uri(q.ImagePath, UriKind.Absolute);
-                    bmp.CacheOption = BitmapCacheOption.OnLoad;
-                    bmp.EndInit();
-
-                    Image img = new Image();
-                    img.Source = bmp;
-                    img.MaxHeight = 150;
-                    img.MaxWidth = 250;
-                    img.Stretch = Stretch.Uniform;
-
-                    p.Inlines.Add(new LineBreak());
-                    p.Inlines.Add(new InlineUIContainer(img));
-                    p.Inlines.Add(new LineBreak());
-                }
-                catch { }
+                    Source = bmp,
+                    MaxHeight = 140,
+                    MaxWidth = 280,
+                    Stretch = Stretch.Uniform,
+                    Margin = new Thickness(0, 4, 0, 4)
+                };
+                p.Inlines.Add(new InlineUIContainer(img));
+                p.Inlines.Add(new LineBreak());
             }
 
             p.Inlines.Add(new Run($"   ก. {q.Choice1}\n"));
@@ -549,8 +557,39 @@ namespace StudentTest.Views
             p.Inlines.Add(new Run($"   ค. {q.Choice3}\n"));
             p.Inlines.Add(new Run($"   ง. {q.Choice4}"));
 
-            cell.Blocks.Add(p);
-            return cell;
+            return p;
+        }
+
+        private static BitmapImage? LoadQuestionBitmap(QuestionModel q)
+        {
+            try
+            {
+                if (q.ImageData != null && q.ImageData.Length > 0)
+                {
+                    using var ms = new MemoryStream(q.ImageData);
+                    BitmapImage bmp = new BitmapImage();
+                    bmp.BeginInit();
+                    bmp.StreamSource = ms;
+                    bmp.CacheOption = BitmapCacheOption.OnLoad;
+                    bmp.EndInit();
+                    bmp.Freeze();
+                    return bmp;
+                }
+
+                if (!string.IsNullOrEmpty(q.ImagePath) && File.Exists(q.ImagePath))
+                {
+                    BitmapImage bmp = new BitmapImage();
+                    bmp.BeginInit();
+                    bmp.UriSource = new Uri(q.ImagePath, UriKind.Absolute);
+                    bmp.CacheOption = BitmapCacheOption.OnLoad;
+                    bmp.EndInit();
+                    bmp.Freeze();
+                    return bmp;
+                }
+            }
+            catch { }
+
+            return null;
         }
 
         private void BtnPrint_Click(object sender, RoutedEventArgs e)

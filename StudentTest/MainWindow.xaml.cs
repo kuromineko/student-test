@@ -1,16 +1,17 @@
 ﻿using System;
 using System.IO;
 using System.Windows;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Microsoft.Data.Sqlite;
 using Microsoft.Win32;
+using StudentTest.Services;
 using StudentTest.Views;
 
 namespace StudentTest
 {
     public partial class MainWindow : Window
     {
-        // เก็บพาธของไฟล์ STDB ไว้ใช้ต่อตอนกดเข้าสู่ระบบ
         private string _activeStdbPath = string.Empty;
 
         public MainWindow()
@@ -18,9 +19,6 @@ namespace StudentTest
             InitializeComponent();
         }
 
-        // ==========================================
-        // 1. ปุ่มเชื่อมต่อฐานข้อมูล (.STDB)
-        // ==========================================
         private void BtnConnectDB_Click(object sender, RoutedEventArgs e)
         {
             OpenFileDialog openFileDialog = new OpenFileDialog
@@ -35,92 +33,110 @@ namespace StudentTest
                 {
                     string stdbPath = openFileDialog.FileName;
 
-                    // เชื่อมต่อ SQLite เพื่อดึงข้อมูลสถานศึกษา โลโก้ และที่อยู่
                     using (var connection = new SqliteConnection($"Data Source={stdbPath}"))
                     {
                         connection.Open();
+                        SchoolDatabaseService.EnsureSchema(connection);
+
                         string query = "SELECT SchoolId, SchoolName, Address, SchoolLogo FROM MasterSchoolInfo LIMIT 1";
-                        using (var command = new SqliteCommand(query, connection))
+                        using var command = new SqliteCommand(query, connection);
+                        using var reader = command.ExecuteReader();
+                        if (!reader.Read())
                         {
-                            using (var reader = command.ExecuteReader())
+                            MessageBox.Show("ไม่พบข้อมูลสถานศึกษาในไฟล์ฐานข้อมูล (.STDB) นี้", "ข้อผิดพลาด", MessageBoxButton.OK, MessageBoxImage.Error);
+                            return;
+                        }
+
+                        TxtSchoolIdDisplay.Text = "รหัสสถานศึกษา สพฐ. : " + reader["SchoolId"]?.ToString();
+                        TxtSchoolName.Text = reader["SchoolName"]?.ToString() ?? string.Empty;
+                        TxtSchoolAddress.Text = "ที่ตั้ง : " + reader["Address"]?.ToString();
+
+                        ImgSchoolLogo.Source = null;
+                        IconSchoolFallback.Visibility = Visibility.Visible;
+                        if (reader["SchoolLogo"] != DBNull.Value)
+                        {
+                            byte[] imageBytes = (byte[])reader["SchoolLogo"];
+                            if (imageBytes.Length > 0)
                             {
-                                if (!reader.Read())
-                                {
-                                    MessageBox.Show("ไม่พบข้อมูลสถานศึกษาในไฟล์ฐานข้อมูล (.STDB) นี้!", "ข้อผิดพลาด", MessageBoxButton.OK, MessageBoxImage.Error);
-                                    return;
-                                }
-
-                                TxtSchoolIdDisplay.Text = "รหัสสถานศึกษา: " + reader["SchoolId"]?.ToString();
-                                TxtSchoolName.Text = reader["SchoolName"]?.ToString() ?? string.Empty;
-                                TxtSchoolAddress.Text = "ที่ตั้ง: " + reader["Address"]?.ToString();
-
-                                // อัปเดตโลโก้ (แปลง Byte[] กลับเป็นรูปภาพ)
-                                ImgSchoolLogo.Source = null;
-                                if (reader["SchoolLogo"] != DBNull.Value)
-                                {
-                                    byte[] imageBytes = (byte[])reader["SchoolLogo"];
-                                    if (imageBytes.Length > 0)
-                                    {
-                                        using (var ms = new MemoryStream(imageBytes))
-                                        {
-                                            var bitmap = new BitmapImage();
-                                            bitmap.BeginInit();
-                                            bitmap.CacheOption = BitmapCacheOption.OnLoad;
-                                            bitmap.StreamSource = ms;
-                                            bitmap.EndInit();
-                                            ImgSchoolLogo.Source = bitmap;
-                                        }
-                                    }
-                                }
+                                using var ms = new MemoryStream(imageBytes);
+                                var bitmap = new BitmapImage();
+                                bitmap.BeginInit();
+                                bitmap.CacheOption = BitmapCacheOption.OnLoad;
+                                bitmap.StreamSource = ms;
+                                bitmap.EndInit();
+                                ImgSchoolLogo.Source = bitmap;
+                                IconSchoolFallback.Visibility = Visibility.Collapsed;
                             }
                         }
                     }
 
-                    // ปลดล็อคปุ่มเข้าสู่ระบบ
                     _activeStdbPath = stdbPath;
+                    TxtDbPathDisplay.Text = stdbPath;
+                    TxtDbPathDisplay.Foreground = new SolidColorBrush(Color.FromRgb(30, 41, 59));
+
+                    BadgeConnection.Background = new SolidColorBrush(Color.FromRgb(30, 126, 74));
+                    BadgeConnection.BorderBrush = new SolidColorBrush(Color.FromRgb(21, 93, 54));
+                    TxtConnectionBadge.Text = "เชื่อมต่อฐานข้อมูลแล้ว";
+                    TxtConnectionBadge.Foreground = Brushes.White;
+                    IconConnectionStatus.Data = (Geometry)FindResource("IconCheck");
+                    IconConnectionStatus.Fill = Brushes.White;
+
                     BtnSchoolAdmin.IsEnabled = true;
                     BtnTeacher.IsEnabled = true;
-                    BtnConnectDB.Content = "✅ ฐานข้อมูลพร้อมใช้งาน";
-                    BtnConnectDB.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(39, 174, 96));
 
-                    MessageBox.Show("เชื่อมต่อฐานข้อมูลสำเร็จ", "สำเร็จ", MessageBoxButton.OK, MessageBoxImage.Information);
+                    MessageBox.Show("เชื่อมต่อฐานข้อมูลสถานศึกษาเรียบร้อยแล้ว", "สำเร็จ", MessageBoxButton.OK, MessageBoxImage.Information);
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show("ไม่สามารถเปิดไฟล์ฐานข้อมูล (.STDB) ได้ หรือไฟล์ไม่ถูกต้อง!\n\n" + ex.Message,
+                    MessageBox.Show("ไม่สามารถเปิดไฟล์ฐานข้อมูล (.STDB) ได้ หรือไฟล์ไม่ถูกต้อง\n\n" + ex.Message,
                                     "ข้อผิดพลาด", MessageBoxButton.OK, MessageBoxImage.Error);
                 }
             }
         }
 
-        // ==========================================
-        // 2. ปุ่มเข้าสู่ระบบ ฝ่ายวิชาการ
-        // ==========================================
         private void BtnSchoolAdmin_Click(object sender, RoutedEventArgs e)
         {
-            LoginWindow loginWindow = new LoginWindow(_activeStdbPath);
-            loginWindow.Owner = this;
-            loginWindow.ShowDialog();
+            LoginWindow loginWindow = new LoginWindow(_activeStdbPath)
+            {
+                Owner = this
+            };
+
+            if (loginWindow.ShowDialog() == true && loginWindow.AuthenticatedRole == "SchoolAdmin")
+            {
+                this.Hide();
+                SchoolAdminDashboardWindow dashboard = new SchoolAdminDashboardWindow(_activeStdbPath);
+                dashboard.Closed += (_, _) => this.Show();
+                dashboard.Show();
+            }
         }
 
-        // ==========================================
-        // 3. ปุ่มสร้างฐานข้อมูลสถานศึกษาใหม่
-        // ==========================================
         private void BtnSuperAdmin_Click(object sender, RoutedEventArgs e)
         {
-            SuperAdminWindow adminWindow = new SuperAdminWindow();
-            adminWindow.Owner = this;
+            SuperAdminWindow adminWindow = new SuperAdminWindow
+            {
+                Owner = this
+            };
             adminWindow.ShowDialog();
         }
 
-        // ==========================================
-        // 4. ปุ่มเข้าสู่ระบบฝั่งคุณครูผู้สอน
-        // ==========================================
         private void BtnTeacher_Click(object sender, RoutedEventArgs e)
         {
+            this.Hide();
             TeacherLoginWindow teacherLogin = new TeacherLoginWindow();
-            teacherLogin.Show();
-            this.Close();
+
+            if (teacherLogin.ShowDialog() == true)
+            {
+                TeacherDashboardWindow dashboard = new TeacherDashboardWindow(
+                    teacherLogin.SelectedDbPath,
+                    teacherLogin.LoggedInTeacherCode,
+                    teacherLogin.LoggedInTeacherName);
+                dashboard.Closed += (_, _) => this.Show();
+                dashboard.Show();
+            }
+            else
+            {
+                this.Show();
+            }
         }
     }
 }

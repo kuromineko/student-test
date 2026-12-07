@@ -1,33 +1,55 @@
 ﻿<Window x:Class="StudentTest.Views.EditTeacherWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="แก้ไขข้อมูลครูผู้สอน" Height="350" Width="400"
-        WindowStartupLocation="CenterOwner" ResizeMode="NoResize" Background="#ECF0F1">
-    <Grid Margin="20">
+        Title="แก้ไขข้อมูลครูผู้สอน" Height="370" Width="420"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
+        Background="{StaticResource ObecSurfaceBgBrush}" FontFamily="Tahoma">
+    <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
-            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <TextBlock Text="✏️ แก้ไขข้อมูลครูผู้สอน" FontSize="18" FontWeight="Bold" Foreground="#2C3E50" Margin="0,0,0,20"/>
+        <Border Grid.Row="0" Background="{StaticResource ObecNavyBrush}" BorderBrush="{StaticResource ObecGoldBrush}" BorderThickness="0,0,0,2" Padding="14,10">
+            <StackPanel Orientation="Horizontal">
+                <Path Width="18" Height="18" Stretch="Uniform" Data="{StaticResource IconEdit}" Fill="White" Margin="0,0,8,0"/>
+                <TextBlock Text="แก้ไขข้อมูลครูผู้สอน" FontSize="15" FontWeight="Bold" Foreground="White" VerticalAlignment="Center"/>
+            </StackPanel>
+        </Border>
 
-        <!-- ฟอร์มกรอกข้อมูล -->
-        <StackPanel Grid.Row="1">
-            <TextBlock Text="รหัสประจำตัว (ไม่สามารถแก้ไขได้):" FontWeight="Bold" Foreground="#7F8C8D" Margin="0,0,0,5"/>
-            <TextBox x:Name="TxtTeacherId" Height="30" Padding="5" Margin="0,0,0,15" IsEnabled="False" Background="#E5E7E9"/>
+        <Border Grid.Row="1" Style="{StaticResource ObecCardBorder}" Margin="14" Padding="16">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
 
-            <TextBlock Text="ชื่อ-นามสกุล:" FontWeight="Bold" Foreground="#34495E" Margin="0,0,0,5"/>
-            <TextBox x:Name="TxtTeacherName" Height="30" Padding="5" Margin="0,0,0,15"/>
+                <StackPanel Grid.Row="0">
+                    <TextBlock Text="รหัสประจำตัวครู (ไม่สามารถแก้ไขได้):" FontWeight="Bold" FontSize="12" Foreground="{StaticResource ObecTextMutedBrush}" Margin="0,0,0,4"/>
+                    <TextBox x:Name="TxtTeacherId" Style="{StaticResource ObecTextBox}" Margin="0,0,0,12" IsEnabled="False" Background="#EEF2F6"/>
 
-            <TextBlock Text="รหัสผ่าน:" FontWeight="Bold" Foreground="#34495E" Margin="0,0,0,5"/>
-            <TextBox x:Name="TxtPassword" Height="30" Padding="5" Margin="0,0,0,15"/>
-        </StackPanel>
+                    <TextBlock Text="ชื่อ-นามสกุล:" FontWeight="Bold" FontSize="12" Foreground="{StaticResource ObecTextPrimaryBrush}" Margin="0,0,0,4"/>
+                    <TextBox x:Name="TxtTeacherName" Style="{StaticResource ObecTextBox}" Margin="0,0,0,12"/>
 
-        <!-- ปุ่มบันทึก / ยกเลิก -->
-        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
-            <Button x:Name="BtnCancel" Content="ยกเลิก" Width="80" Height="35" Background="#BDC3C7" BorderThickness="0" Margin="0,0,10,0" Click="BtnCancel_Click"/>
-            <Button x:Name="BtnSave" Content="💾 อัปเดตข้อมูล" Width="120" Height="35" Background="#F39C12" Foreground="White" FontWeight="Bold" BorderThickness="0" Click="BtnSave_Click"/>
-        </StackPanel>
+                    <TextBlock Text="รหัสผ่านใหม่ (เว้นว่างหากไม่ต้องการเปลี่ยน):" FontWeight="Bold" FontSize="12" Foreground="{StaticResource ObecTextPrimaryBrush}" Margin="0,0,0,4"/>
+                    <TextBox x:Name="TxtPassword" Style="{StaticResource ObecTextBox}" ToolTip="เว้นว่างไว้เพื่อใช้รหัสผ่านเดิม"/>
+                </StackPanel>
+
+                <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+                    <Button x:Name="BtnCancel" Style="{StaticResource ObecSecondaryButton}" Width="90" Margin="0,0,8,0" Click="BtnCancel_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconClose}"/>
+                            <TextBlock Text="ยกเลิก" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="BtnSave" Style="{StaticResource ObecWarningButton}" Width="125" Click="BtnSave_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconSave}"/>
+                            <TextBlock Text="อัปเดตข้อมูล" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
     </Grid>
 </Window>

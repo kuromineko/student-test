@@ -1,115 +1,118 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Data.Sqlite;
 using Microsoft.Win32;
-using System.IO;  
+using StudentTest.Services;
 
 namespace StudentTest.Views
 {
-    // โมเดลสำหรับตารางด้านล่าง (อันเดิม)
     public class ExamSubjectModel
     {
-        public string SubjectCode { get; set; }
-        public string SubjectName { get; set; }
-        public string ClassLevel { get; set; }
-        public string TeacherName { get; set; }
+        public int SubjectId { get; set; }
+        public string SubjectCode { get; set; } = string.Empty;
+        public string SubjectName { get; set; } = string.Empty;
+        public string ClassLevel { get; set; } = string.Empty;
+        public string TeacherCode { get; set; } = string.Empty;
+        public string TeacherName { get; set; } = string.Empty;
         public int TotalQuestions { get; set; }
     }
 
-    // 🌟 เพิ่มโมเดลใหม่ 2 ตัว สำหรับเก็บข้อมูลไว้ใน Dropdown
     public class MasterSubjectItem
     {
-        public string SubjectCode { get; set; }
-        public string SubjectName { get; set; }
-        public string ClassLevel { get; set; }
-        // สร้างข้อความสวยๆ ไว้โชว์ใน Dropdown เช่น "ว31101 - วิทยาศาสตร์ (ม.4)"
-        public string DisplayText { get { return $"{SubjectCode} - {SubjectName} ({ClassLevel})"; } }
+        public string SubjectCode { get; set; } = string.Empty;
+        public string SubjectName { get; set; } = string.Empty;
+        public string ClassLevel { get; set; } = string.Empty;
+        public string DisplayText => $"{SubjectCode} - {SubjectName} ({ClassLevel})";
     }
 
     public class MasterTeacherItem
     {
-        public string TeacherCode { get; set; }
-        public string TeacherName { get; set; }
+        public string TeacherCode { get; set; } = string.Empty;
+        public string TeacherName { get; set; } = string.Empty;
     }
 
+    public class TeacherExportGroupItem
+    {
+        public string TeacherCode { get; set; } = string.Empty;
+        public string TeacherName { get; set; } = string.Empty;
+        public int SubjectCount { get; set; }
+        public string SubjectCodesSummary { get; set; } = string.Empty;
+        public string DisplayText => string.IsNullOrWhiteSpace(TeacherCode)
+            ? $"{TeacherName} ({SubjectCount} วิชา: {SubjectCodesSummary})"
+            : $"{TeacherCode} - {TeacherName} ({SubjectCount} วิชา: {SubjectCodesSummary})";
+    }
 
     public partial class ManageSubjectControl : UserControl
     {
-        private string _dbPath;
-        private int _currentProjectId;
+        private readonly string _dbPath;
+        private readonly int _currentProjectId;
+        private readonly string _projectName;
+        private List<TeacherExportGroupItem> _teacherExportGroups = new();
 
         public ManageSubjectControl(string dbPath, int projectId, string projectName)
         {
             InitializeComponent();
             _dbPath = dbPath;
             _currentProjectId = projectId;
+            _projectName = projectName;
 
-            TxtHeader.Text = $"📚 จัดการรายวิชา - โครงการ: {projectName}";
+            TxtHeader.Text = $"จัดการรายวิชาและส่งออกไฟล์รายครู - โครงการ: {projectName}";
 
-            // 🌟 สั่งโหลดข้อมูลพื้นฐานเข้า Dropdown ทันทีที่เปิดหน้า
+            SchoolDatabaseService.EnsureSchema(_dbPath);
             LoadMasterDataForComboBox();
-
             LoadSubjects();
         }
 
-        // ==========================================
-        // ดึงข้อมูลวิชาและครูจากฐานข้อมูลมาใส่ ComboBox
-        // ==========================================
         private void LoadMasterDataForComboBox()
         {
             try
             {
-                using (var connection = new SqliteConnection($"Data Source={_dbPath}"))
+                using var connection = new SqliteConnection($"Data Source={_dbPath}");
+                connection.Open();
+
+                List<MasterSubjectItem> subjects = new List<MasterSubjectItem>();
+                using (var cmd = new SqliteCommand("SELECT SubjectCode, SubjectName, Level FROM Subjects ORDER BY SubjectCode", connection))
+                using (var reader = cmd.ExecuteReader())
                 {
-                    connection.Open();
-
-                    // 1. โหลดข้อมูลรายวิชา
-                    List<MasterSubjectItem> subjects = new List<MasterSubjectItem>();
-                    using (var cmd = new SqliteCommand("SELECT SubjectCode, SubjectName, Level FROM Subjects", connection))
-                    using (var reader = cmd.ExecuteReader())
+                    while (reader.Read())
                     {
-                        while (reader.Read())
+                        subjects.Add(new MasterSubjectItem
                         {
-                            subjects.Add(new MasterSubjectItem
-                            {
-                                SubjectCode = reader["SubjectCode"].ToString(),
-                                SubjectName = reader["SubjectName"].ToString(),
-                                ClassLevel = reader["Level"].ToString()
-                            });
-                        }
+                            SubjectCode = reader["SubjectCode"]?.ToString() ?? string.Empty,
+                            SubjectName = reader["SubjectName"]?.ToString() ?? string.Empty,
+                            ClassLevel = reader["Level"]?.ToString() ?? string.Empty
+                        });
                     }
-                    CmbMasterSubject.ItemsSource = subjects;
-                    CmbMasterSubject.DisplayMemberPath = "DisplayText"; // บอกให้โชว์ข้อความที่รวมกันแล้ว
-
-                    // 2. โหลดข้อมูลครูผู้สอน
-                    List<MasterTeacherItem> teachers = new List<MasterTeacherItem>();
-                    using (var cmd = new SqliteCommand("SELECT TeacherCode, FirstName || ' ' || LastName AS TeacherName FROM Teachers", connection))
-                    using (var reader = cmd.ExecuteReader())
-                    {
-                        while (reader.Read())
-                        {
-                            teachers.Add(new MasterTeacherItem
-                            {
-                                TeacherCode = reader["TeacherCode"].ToString(),
-                                TeacherName = reader["TeacherName"].ToString()
-                            });
-                        }
-                    }
-                    CmbMasterTeacher.ItemsSource = teachers;
-                    CmbMasterTeacher.DisplayMemberPath = "TeacherName"; // โชว์ชื่อ-นามสกุล
                 }
+                CmbMasterSubject.ItemsSource = subjects;
+                CmbMasterSubject.DisplayMemberPath = "DisplayText";
+
+                List<MasterTeacherItem> teachers = new List<MasterTeacherItem>();
+                using (var cmd = new SqliteCommand("SELECT TeacherCode, TRIM(COALESCE(FirstName, '') || ' ' || COALESCE(LastName, '')) AS TeacherName FROM Teachers ORDER BY TeacherCode", connection))
+                using (var reader = cmd.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        teachers.Add(new MasterTeacherItem
+                        {
+                            TeacherCode = reader["TeacherCode"]?.ToString() ?? string.Empty,
+                            TeacherName = reader["TeacherName"]?.ToString() ?? string.Empty
+                        });
+                    }
+                }
+                CmbMasterTeacher.ItemsSource = teachers;
+                CmbMasterTeacher.DisplayMemberPath = "TeacherName";
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"ไม่สามารถโหลดข้อมูลพื้นฐานได้: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show($"ไม่สามารถโหลดข้อมูลพื้นฐานได้: {ex.Message}", "ข้อผิดพลาด", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
-        // ==========================================
-        // ฟังก์ชันดึงข้อมูลวิชาเฉพาะของโครงการนี้มาแสดงในตาราง (เหมือนเดิม)
-        // ==========================================
         private void LoadSubjects()
         {
             try
@@ -118,62 +121,88 @@ namespace StudentTest.Views
                 using (var connection = new SqliteConnection($"Data Source={_dbPath}"))
                 {
                     connection.Open();
-                    string query = "SELECT * FROM ExamSubjects WHERE ProjectId = @projectId ORDER BY SubjectId DESC";
-                    using (var command = new SqliteCommand(query, connection))
+                    string query = @"
+                        SELECT SubjectId, SubjectCode, SubjectName, ClassLevel,
+                               COALESCE(TeacherCode, '') AS TeacherCode,
+                               COALESCE(TeacherName, '') AS TeacherName,
+                               COALESCE(TotalQuestions, 0) AS TotalQuestions
+                        FROM ExamSubjects
+                        WHERE ProjectId = @projectId
+                        ORDER BY TeacherCode, TeacherName, SubjectCode";
+                    using var command = new SqliteCommand(query, connection);
+                    command.Parameters.AddWithValue("@projectId", _currentProjectId);
+                    using var reader = command.ExecuteReader();
+                    while (reader.Read())
                     {
-                        command.Parameters.AddWithValue("@projectId", _currentProjectId);
-                        using (var reader = command.ExecuteReader())
+                        subjectList.Add(new ExamSubjectModel
                         {
-                            while (reader.Read())
-                            {
-                                subjectList.Add(new ExamSubjectModel
-                                {
-                                    SubjectCode = reader["SubjectCode"].ToString(),
-                                    SubjectName = reader["SubjectName"].ToString(),
-                                    ClassLevel = reader["ClassLevel"].ToString(),
-                                    TeacherName = reader["TeacherName"].ToString(),
-                                    TotalQuestions = Convert.ToInt32(reader["TotalQuestions"])
-                                });
-                            }
-                        }
+                            SubjectId = Convert.ToInt32(reader["SubjectId"]),
+                            SubjectCode = reader["SubjectCode"]?.ToString() ?? string.Empty,
+                            SubjectName = reader["SubjectName"]?.ToString() ?? string.Empty,
+                            ClassLevel = reader["ClassLevel"]?.ToString() ?? string.Empty,
+                            TeacherCode = reader["TeacherCode"]?.ToString() ?? string.Empty,
+                            TeacherName = reader["TeacherName"]?.ToString() ?? string.Empty,
+                            TotalQuestions = Convert.ToInt32(reader["TotalQuestions"])
+                        });
                     }
                 }
+
                 DgSubjects.ItemsSource = subjectList;
+
+                // จัดกลุ่มรายวิชาตามครู 1 คน เพื่อใช้สำหรับส่งออกไฟล์แบบ 1 ไฟล์ต่อครู 1 คน
+                _teacherExportGroups = subjectList
+                    .GroupBy(s => !string.IsNullOrWhiteSpace(s.TeacherCode) ? s.TeacherCode.Trim() : s.TeacherName.Trim(), StringComparer.OrdinalIgnoreCase)
+                    .Select(g =>
+                    {
+                        var first = g.First();
+                        return new TeacherExportGroupItem
+                        {
+                            TeacherCode = first.TeacherCode.Trim(),
+                            TeacherName = first.TeacherName.Trim(),
+                            SubjectCount = g.Count(),
+                            SubjectCodesSummary = string.Join(", ", g.Select(x => $"{x.SubjectCode}({x.ClassLevel})"))
+                        };
+                    })
+                    .OrderBy(t => t.TeacherCode)
+                    .ThenBy(t => t.TeacherName)
+                    .ToList();
+
+                CmbExportTeacher.ItemsSource = _teacherExportGroups;
+                if (_teacherExportGroups.Count > 0)
+                {
+                    CmbExportTeacher.SelectedIndex = 0;
+                }
+
+                TxtSummaryCounts.Text = $"ทั้งหมด {subjectList.Count} รายวิชา | ครูผู้สอน {_teacherExportGroups.Count} คน";
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"ไม่สามารถโหลดข้อมูลรายวิชาได้: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show($"ไม่สามารถโหลดข้อมูลรายวิชาได้: {ex.Message}", "ข้อผิดพลาด", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
         private void BtnBack_Click(object sender, RoutedEventArgs e)
         {
-            var parentWindow = Window.GetWindow(this) as SchoolAdminDashboardWindow;
-            if (parentWindow != null)
+            if (Window.GetWindow(this) is SchoolAdminDashboardWindow parentWindow)
             {
                 parentWindow.MainContentArea.Content = new ManageExamProjectControl(_dbPath);
             }
         }
 
-        // ==========================================
-        // 🌟 ปรับปรุงปุ่มเซฟ ให้ดึงค่าจาก Dropdown แทน TextBox
-        // ==========================================
         private void BtnSaveSubject_Click(object sender, RoutedEventArgs e)
         {
-            // เช็คว่าเลือก Dropdown หรือยัง
             if (CmbMasterSubject.SelectedItem == null || CmbMasterTeacher.SelectedItem == null)
             {
                 MessageBox.Show("กรุณาเลือกรายวิชาและครูผู้สอนจากตัวเลือกให้ครบถ้วน", "แจ้งเตือน", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
-            if (!int.TryParse(TxtTotalQuestions.Text, out int totalQuestions) || totalQuestions <= 0)
+            if (!int.TryParse(TxtTotalQuestions.Text.Trim(), out int totalQuestions) || totalQuestions <= 0 || totalQuestions > 100)
             {
-                MessageBox.Show("จำนวนข้อสอบต้องเป็นตัวเลขที่มากกว่า 0 เท่านั้น", "แจ้งเตือน", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show("จำนวนข้อสอบต้องเป็นตัวเลขระหว่าง 1 ถึง 100 ข้อ (ตามรูปแบบกระดาษคำตอบ OMR)", "แจ้งเตือน", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
-            // แกะเอาข้อมูลออกมาจากออบเจ็กต์ที่ผู้ใช้เลือกใน Dropdown
             var selectedSubject = (MasterSubjectItem)CmbMasterSubject.SelectedItem;
             var selectedTeacher = (MasterTeacherItem)CmbMasterTeacher.SelectedItem;
 
@@ -182,106 +211,172 @@ namespace StudentTest.Views
                 using (var connection = new SqliteConnection($"Data Source={_dbPath}"))
                 {
                     connection.Open();
-                    string insertQuery = @"
-                        INSERT INTO ExamSubjects (ProjectId, SubjectCode, SubjectName, ClassLevel, TeacherName, TotalQuestions) 
-                        VALUES (@projectId, @code, @name, @class, @teacher, @total)";
 
-                    using (var command = new SqliteCommand(insertQuery, connection))
+                    using (var checkCmd = new SqliteCommand(
+                        "SELECT COUNT(*) FROM ExamSubjects WHERE ProjectId = @projectId AND SubjectCode = @code AND ClassLevel = @class",
+                        connection))
                     {
-                        command.Parameters.AddWithValue("@projectId", _currentProjectId);
+                        checkCmd.Parameters.AddWithValue("@projectId", _currentProjectId);
+                        checkCmd.Parameters.AddWithValue("@code", selectedSubject.SubjectCode);
+                        checkCmd.Parameters.AddWithValue("@class", selectedSubject.ClassLevel);
 
-                        // 🌟 ดึงค่า รหัส, ชื่อ, ระดับชั้น มาจากวิชาที่เลือกอัตโนมัติ!
-                        command.Parameters.AddWithValue("@code", selectedSubject.SubjectCode);
-                        command.Parameters.AddWithValue("@name", selectedSubject.SubjectName);
-                        command.Parameters.AddWithValue("@class", selectedSubject.ClassLevel);
-
-                        // 🌟 ดึงชื่อครูมาจากคนที่เลือก
-                        command.Parameters.AddWithValue("@teacher", selectedTeacher.TeacherName);
-
-                        command.Parameters.AddWithValue("@total", totalQuestions);
-
-                        command.ExecuteNonQuery();
+                        long existingCount = Convert.ToInt64(checkCmd.ExecuteScalar() ?? 0);
+                        if (existingCount > 0)
+                        {
+                            MessageBox.Show($"รายวิชา '{selectedSubject.SubjectCode}' ระดับชั้น '{selectedSubject.ClassLevel}' ถูกเพิ่มในโครงการนี้แล้ว", "ข้อมูลซ้ำ", MessageBoxButton.OK, MessageBoxImage.Warning);
+                            return;
+                        }
                     }
+
+                    string insertQuery = @"
+                        INSERT INTO ExamSubjects (ProjectId, SubjectCode, SubjectName, ClassLevel, TeacherCode, TeacherName, TotalQuestions)
+                        VALUES (@projectId, @code, @name, @class, @teacherCode, @teacher, @total)";
+
+                    using var command = new SqliteCommand(insertQuery, connection);
+                    command.Parameters.AddWithValue("@projectId", _currentProjectId);
+                    command.Parameters.AddWithValue("@code", selectedSubject.SubjectCode);
+                    command.Parameters.AddWithValue("@name", selectedSubject.SubjectName);
+                    command.Parameters.AddWithValue("@class", selectedSubject.ClassLevel);
+                    command.Parameters.AddWithValue("@teacherCode", selectedTeacher.TeacherCode);
+                    command.Parameters.AddWithValue("@teacher", selectedTeacher.TeacherName);
+                    command.Parameters.AddWithValue("@total", totalQuestions);
+                    command.ExecuteNonQuery();
                 }
 
-                MessageBox.Show("เพิ่มรายวิชาสำเร็จ!", "สำเร็จ", MessageBoxButton.OK, MessageBoxImage.Information);
-
-                // รีเซ็ต Dropdown
+                MessageBox.Show("เพิ่มรายวิชาเข้าโครงการสอบเรียบร้อยแล้ว", "สำเร็จ", MessageBoxButton.OK, MessageBoxImage.Information);
                 CmbMasterSubject.SelectedIndex = -1;
-                CmbMasterTeacher.SelectedIndex = -1;
+                LoadSubjects();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"เกิดข้อผิดพลาดในการบันทึก: {ex.Message}", "ข้อผิดพลาด", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private void BtnDeleteSubject_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is not Button btn || btn.DataContext is not ExamSubjectModel selectedSubject)
+            {
+                return;
+            }
+
+            var confirm = MessageBox.Show(
+                $"ต้องการลบรายวิชา '{selectedSubject.SubjectCode} - {selectedSubject.SubjectName}' ({selectedSubject.ClassLevel}) ออกจากโครงการนี้ใช่หรือไม่?",
+                "ยืนยันการลบ", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+
+            if (confirm != MessageBoxResult.Yes) return;
+
+            try
+            {
+                using var connection = new SqliteConnection($"Data Source={_dbPath}");
+                connection.Open();
+                using var cmd = new SqliteCommand("DELETE FROM ExamSubjects WHERE SubjectId = @id", connection);
+                cmd.Parameters.AddWithValue("@id", selectedSubject.SubjectId);
+                cmd.ExecuteNonQuery();
 
                 LoadSubjects();
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"เกิดข้อผิดพลาดในการบันทึก: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                MessageBox.Show("เกิดข้อผิดพลาดในการลบรายวิชา: " + ex.Message, "ข้อผิดพลาด", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
-        // ==========================================
-        // ฟังก์ชันสำหรับปุ่ม Export ข้อมูลให้ครู (ตัดแบ่งฐานข้อมูล)
-        // ==========================================
-        private void BtnExportToTeacher_Click(object sender, RoutedEventArgs e)
+
+        private string BuildTeacherExportFileName(TeacherExportGroupItem teacher)
         {
-            Button btn = sender as Button;
-            if (btn != null && btn.DataContext is ExamSubjectModel selectedSubject)
+            string idPart = string.IsNullOrWhiteSpace(teacher.TeacherCode) ? "TEACHER" : teacher.TeacherCode;
+            return SchoolDatabaseService.SanitizeFileName($"{idPart}_{teacher.TeacherName}_{_projectName}") + ".STDB";
+        }
+
+        // ==========================================
+        // ส่งออกไฟล์ .STDB ของครูที่เลือก (1 คน = 1 ไฟล์ รวมทุกวิชาของครูคนนั้น)
+        // ==========================================
+        private void BtnExportSelectedTeacher_Click(object sender, RoutedEventArgs e)
+        {
+            if (CmbExportTeacher.SelectedItem is not TeacherExportGroupItem selectedTeacher)
             {
-                // 1. เปิดหน้าต่างให้ฝ่ายวิชาการเลือกที่เซฟไฟล์
-                Microsoft.Win32.SaveFileDialog saveFileDialog = new Microsoft.Win32.SaveFileDialog();
-                saveFileDialog.Filter = "StudentTest Database (*.STDB)|*.STDB";
-                saveFileDialog.FileName = $"{selectedSubject.SubjectCode}_{selectedSubject.TeacherName}.STDB";
-                saveFileDialog.Title = "ส่งออกไฟล์ฐานข้อมูลให้ครูผู้สอน";
+                MessageBox.Show("กรุณาเลือกครูผู้สอนที่ต้องการส่งออกไฟล์ก่อน", "แจ้งเตือน", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
 
-                if (saveFileDialog.ShowDialog() == true)
+            SaveFileDialog saveFileDialog = new SaveFileDialog
+            {
+                Filter = "StudentTest Database (*.STDB)|*.STDB",
+                FileName = BuildTeacherExportFileName(selectedTeacher),
+                Title = $"ส่งออกไฟล์ฐานข้อมูลให้ครู {selectedTeacher.TeacherName}"
+            };
+
+            if (saveFileDialog.ShowDialog() != true) return;
+
+            try
+            {
+                int subjectCount = SchoolDatabaseService.ExportTeacherDatabase(
+                    _dbPath,
+                    saveFileDialog.FileName,
+                    _currentProjectId,
+                    selectedTeacher.TeacherCode,
+                    selectedTeacher.TeacherName);
+
+                MessageBox.Show(
+                    $"ส่งออกไฟล์สำหรับครู '{selectedTeacher.TeacherName}' สำเร็จแล้ว!\n\n" +
+                    $"รวมรายวิชาในไฟล์: {subjectCount} วิชา ({selectedTeacher.SubjectCodesSummary})\n" +
+                    $"ตำแหน่งไฟล์: {saveFileDialog.FileName}\n\n" +
+                    "(ลบบัญชีฝ่ายวิชาการและข้อมูลครูท่านอื่นออกเรียบร้อยแล้ว)",
+                    "ส่งออกสำเร็จ", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("เกิดข้อผิดพลาดในการส่งออกไฟล์: " + ex.Message, "ข้อผิดพลาด", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        // ==========================================
+        // ส่งออกไฟล์ .STDB ให้ครูทุกคนในโครงการพร้อมกัน (แยกคนละ 1 ไฟล์)
+        // ==========================================
+        private void BtnExportAllTeachers_Click(object sender, RoutedEventArgs e)
+        {
+            if (_teacherExportGroups.Count == 0)
+            {
+                MessageBox.Show("ยังไม่มีรายวิชาและครูผู้สอนในโครงการนี้", "แจ้งเตือน", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            OpenFolderDialog folderDialog = new OpenFolderDialog
+            {
+                Title = "เลือกโฟลเดอร์สำหรับบันทึกไฟล์ .STDB แยกรายครูทุกคน"
+            };
+
+            if (folderDialog.ShowDialog() != true) return;
+
+            try
+            {
+                int exportedFiles = 0;
+                int totalSubjects = 0;
+
+                foreach (var teacher in _teacherExportGroups)
                 {
-                    try
-                    {
-                        string exportPath = saveFileDialog.FileName;
+                    string outputPath = Path.Combine(folderDialog.FolderName, BuildTeacherExportFileName(teacher));
+                    int count = SchoolDatabaseService.ExportTeacherDatabase(
+                        _dbPath,
+                        outputPath,
+                        _currentProjectId,
+                        teacher.TeacherCode,
+                        teacher.TeacherName);
 
-                        // 2. ก๊อปปี้ไฟล์ฐานข้อมูลหลักทั้งก้อน ไปยังปลายทาง
-                        System.IO.File.Copy(_dbPath, exportPath, true);
-
-                        // 3. มุดเข้าไปในไฟล์ใหม่ เพื่อเคลียร์ข้อมูลที่ไม่เกี่ยวข้องทิ้ง!
-                        using (var connection = new SqliteConnection($"Data Source={exportPath}"))
-                        {
-                            connection.Open();
-
-                            // ลบวิชาอื่นๆ ทิ้ง (เก็บไว้วิชาเดียว)
-                            using (var cmd = new SqliteCommand("DELETE FROM ExamSubjects WHERE SubjectCode != @code", connection))
-                            {
-                                cmd.Parameters.AddWithValue("@code", selectedSubject.SubjectCode);
-                                cmd.ExecuteNonQuery();
-                            }
-
-                            // ลบโครงการสอบอื่นๆ ทิ้ง (เก็บไว้แค่โครงการปัจจุบัน)
-                            using (var cmd = new SqliteCommand("DELETE FROM ExamProjects WHERE ProjectId != @projectId", connection))
-                            {
-                                cmd.Parameters.AddWithValue("@projectId", _currentProjectId);
-                                cmd.ExecuteNonQuery();
-                            }
-
-                            // ลบนักเรียนระดับชั้นอื่นทิ้ง (ให้เหลือแค่ชั้นที่ต้องสอบวิชานี้)
-                            using (var cmd = new SqliteCommand("DELETE FROM Students WHERE Level != @level", connection))
-                            {
-                                cmd.Parameters.AddWithValue("@level", selectedSubject.ClassLevel);
-                                cmd.ExecuteNonQuery();
-                            }
-
-                            // จัดระเบียบและบีบอัดไฟล์ฐานข้อมูลให้มีขนาดเล็กลง
-                            using (var cmd = new SqliteCommand("VACUUM;", connection))
-                            {
-                                cmd.ExecuteNonQuery();
-                            }
-                        }
-
-                        MessageBox.Show($"ส่งออกข้อมูลสำเร็จ!\n\nไฟล์ถูกบันทึกไว้ที่: {exportPath}\nสามารถนำไฟล์นี้ส่งให้ครูผู้สอนได้เลยครับ",
-                                        "Export Success", MessageBoxButton.OK, MessageBoxImage.Information);
-                    }
-                    catch (Exception ex)
-                    {
-                        MessageBox.Show("เกิดข้อผิดพลาดในการ Export: " + ex.Message,
-                                        "Error", MessageBoxButton.OK, MessageBoxImage.Error);
-                    }
+                    exportedFiles++;
+                    totalSubjects += count;
                 }
+
+                MessageBox.Show(
+                    $"ส่งออกไฟล์ให้ครูทุกคนเรียบร้อยแล้ว!\n\n" +
+                    $"จำนวนไฟล์ที่สร้าง: {exportedFiles} ไฟล์ (1 ไฟล์ต่อครู 1 คน)\n" +
+                    $"รวมทั้งหมด: {totalSubjects} รายวิชา\n" +
+                    $"โฟลเดอร์ปลายทาง: {folderDialog.FolderName}",
+                    "ส่งออกทั้งหมดสำเร็จ", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("เกิดข้อผิดพลาดในการส่งออกไฟล์ทั้งหมด: " + ex.Message, "ข้อผิดพลาด", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
     }

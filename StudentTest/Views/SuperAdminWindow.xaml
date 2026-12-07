@@ -1,61 +1,89 @@
 ﻿<Window x:Class="StudentTest.Views.SuperAdminWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="สร้างฐานข้อมูลสถานศึกษา (.STDB)" 
-        Height="700" Width="450" 
-        WindowStartupLocation="CenterScreen" ResizeMode="NoResize">
+        Title="สร้างฐานข้อมูลสถานศึกษาใหม่ (.STDB)"
+        Height="680" Width="490"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        Background="{StaticResource ObecSurfaceBgBrush}"
+        FontFamily="Tahoma">
 
-    <!-- 🌟 ใส่ ScrollViewer ครอบ Grid เอาไว้ -->
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <Grid Margin="20">
-            <StackPanel>
-                <TextBlock Text="🛠️ สร้างฐานข้อมูลสถานศึกษาใหม่ (.STDB)" FontSize="18" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,0,0,20"/>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
 
-                <!-- รหัสโรงเรียน -->
-                <TextBlock Text="รหัสสถานศึกษา สพฐ. (10 หลัก):" FontWeight="Bold"/>
-                <TextBox x:Name="TxtSchoolId" MaxLength="10" Height="25" Margin="0,5,0,10"/>
-
-                <!-- ชื่อโรงเรียน -->
-                <TextBlock Text="ชื่อโรงเรียน:" FontWeight="Bold"/>
-                <TextBox x:Name="TxtSchoolName" Height="25" Margin="0,5,0,10"/>
-
-                <!-- ประเภทโรงเรียน -->
-                <TextBlock Text="ประเภทสถานศึกษา:" FontWeight="Bold"/>
-                <ComboBox x:Name="CmbSchoolType" Height="25" Margin="0,5,0,10">
-                    <ComboBoxItem Content="โรงเรียนรัฐบาล" IsSelected="True"/>
-                    <ComboBoxItem Content="โรงเรียนเอกชน"/>
-                    <ComboBoxItem Content="อื่นๆ"/>
-                </ComboBox>
-
-                <!-- ที่อยู่ -->
-                <TextBlock Text="ที่อยู่โรงเรียน:" FontWeight="Bold"/>
-                <TextBox x:Name="TxtAddress" Height="50" TextWrapping="Wrap" AcceptsReturn="True" Margin="0,5,0,10"/>
-
-                <!-- โลโก้โรงเรียน -->
-                <TextBlock Text="โลโก้โรงเรียน (.png, .jpg):" FontWeight="Bold"/>
-                <StackPanel Orientation="Horizontal" Margin="0,5,0,10">
-                    <Button x:Name="BtnBrowseLogo" Content="เลือกไฟล์โลโก้" Width="100" Height="25" Click="BtnBrowseLogo_Click"/>
-                    <TextBlock x:Name="TxtLogoPath" Text="ยังไม่ได้เลือกไฟล์..." VerticalAlignment="Center" Margin="10,0,0,0" Foreground="Gray" Width="280" TextTrimming="CharacterEllipsis"/>
-                </StackPanel>
-
-                <!-- พรีวิวโลโก้ -->
-                <Border BorderBrush="LightGray" BorderThickness="1" Height="100" Width="100" HorizontalAlignment="Center" Margin="0,0,0,10">
-                    <Image x:Name="ImgLogoPreview" Stretch="Uniform"/>
-                </Border>
-
-                <!-- ตั้งค่าบัญชี School Admin -->
-                <TextBlock Text="ตั้งค่าบัญชี School Admin (ฝ่ายวิชาการ):" FontWeight="Bold" Foreground="#D35400" Margin="0,10,0,5"/>
-                <StackPanel Orientation="Horizontal" Margin="0,0,0,20">
-                    <TextBlock Text="Username:" VerticalAlignment="Center" Width="70" FontWeight="Bold"/>
-                    <TextBox x:Name="TxtAdminUser" Width="120" Height="25" Margin="0,0,15,0" Text="admin" ToolTip="กำหนดชื่อผู้ใช้ตั้งต้น"/>
-
-                    <TextBlock Text="Password:" VerticalAlignment="Center" Width="70" FontWeight="Bold"/>
-                    <TextBox x:Name="TxtAdminPass" Width="120" Height="25" Text="123456" ToolTip="กำหนดรหัสผ่านตั้งต้น"/>
-                </StackPanel>
-
-                <!-- ปุ่ม Generate -->
-                <Button x:Name="BtnGenerate" Content="สร้างไฟล์ฐานข้อมูล (.STDB)" Height="40" Background="DarkBlue" Foreground="White" FontWeight="Bold" Click="BtnGenerate_Click"/>
+        <Border Grid.Row="0" Background="{StaticResource ObecNavyBrush}" BorderBrush="{StaticResource ObecGoldBrush}" BorderThickness="0,0,0,3" Padding="16,12">
+            <StackPanel Orientation="Horizontal">
+                <Path Width="20" Height="20" Stretch="Uniform" Data="{StaticResource IconDatabasePlus}" Fill="White" Margin="0,0,10,0"/>
+                <TextBlock Text="สร้างฐานข้อมูลสถานศึกษาใหม่ (.STDB)" Foreground="White" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
             </StackPanel>
-        </Grid>
-    </ScrollViewer>
+        </Border>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <Border Style="{StaticResource ObecCardBorder}" Margin="16" Padding="18">
+                <StackPanel>
+                    <TextBlock Text="รหัสสถานศึกษา สพฐ. (ตัวเลข 10 หลัก):" FontWeight="Bold" FontSize="12" Foreground="{StaticResource ObecTextPrimaryBrush}" Margin="0,0,0,4"/>
+                    <TextBox x:Name="TxtSchoolId" Style="{StaticResource ObecTextBox}" MaxLength="10" Margin="0,0,0,10"/>
+
+                    <TextBlock Text="ชื่อสถานศึกษา:" FontWeight="Bold" FontSize="12" Foreground="{StaticResource ObecTextPrimaryBrush}" Margin="0,0,0,4"/>
+                    <TextBox x:Name="TxtSchoolName" Style="{StaticResource ObecTextBox}" Margin="0,0,0,10"/>
+
+                    <TextBlock Text="ประเภทสถานศึกษา:" FontWeight="Bold" FontSize="12" Foreground="{StaticResource ObecTextPrimaryBrush}" Margin="0,0,0,4"/>
+                    <ComboBox x:Name="CmbSchoolType" Style="{StaticResource ObecComboBox}" Margin="0,0,0,10">
+                        <ComboBoxItem Content="โรงเรียนรัฐบาล" IsSelected="True"/>
+                        <ComboBoxItem Content="โรงเรียนเอกชน"/>
+                        <ComboBoxItem Content="อื่นๆ"/>
+                    </ComboBox>
+
+                    <TextBlock Text="ที่อยู่สถานศึกษา:" FontWeight="Bold" FontSize="12" Foreground="{StaticResource ObecTextPrimaryBrush}" Margin="0,0,0,4"/>
+                    <TextBox x:Name="TxtAddress" Style="{StaticResource ObecTextBox}" Height="56" TextWrapping="Wrap" AcceptsReturn="True" VerticalContentAlignment="Top" Padding="8,6" Margin="0,0,0,10"/>
+
+                    <TextBlock Text="ตราประจำโรงเรียน (.png, .jpg):" FontWeight="Bold" FontSize="12" Foreground="{StaticResource ObecTextPrimaryBrush}" Margin="0,0,0,4"/>
+                    <DockPanel Margin="0,0,0,10">
+                        <Button x:Name="BtnBrowseLogo" DockPanel.Dock="Left" Style="{StaticResource ObecSecondaryButton}" Height="30" Click="BtnBrowseLogo_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconImage}"/>
+                                <TextBlock Text="เลือกไฟล์โลโก้" VerticalAlignment="Center" FontSize="12"/>
+                            </StackPanel>
+                        </Button>
+                        <TextBlock x:Name="TxtLogoPath" Text="ยังไม่ได้เลือกไฟล์..." VerticalAlignment="Center" Margin="10,0,0,0" Foreground="{StaticResource ObecTextMutedBrush}" TextTrimming="CharacterEllipsis" FontSize="12"/>
+                    </DockPanel>
+
+                    <Border BorderBrush="{StaticResource ObecBorderBrush}" BorderThickness="1" Height="96" Width="96" HorizontalAlignment="Center" Background="#F8FAFC" Margin="0,0,0,14">
+                        <Image x:Name="ImgLogoPreview" Stretch="Uniform"/>
+                    </Border>
+
+                    <Border Background="{StaticResource ObecPanelHeaderBgBrush}" BorderBrush="{StaticResource ObecBorderBrush}" BorderThickness="1" CornerRadius="3" Padding="12,10" Margin="0,0,0,16">
+                        <StackPanel>
+                            <TextBlock Text="กำหนดบัญชีผู้ดูแลระบบฝ่ายวิชาการ (School Admin)" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource ObecNavyBrush}" Margin="0,0,0,8"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="12"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="ชื่อผู้ใช้ (Username):" FontSize="12" FontWeight="Bold" Foreground="{StaticResource ObecTextPrimaryBrush}" Margin="0,0,0,4"/>
+                                    <TextBox x:Name="TxtAdminUser" Style="{StaticResource ObecTextBox}" Text="admin"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="รหัสผ่าน (Password):" FontSize="12" FontWeight="Bold" Foreground="{StaticResource ObecTextPrimaryBrush}" Margin="0,0,0,4"/>
+                                    <TextBox x:Name="TxtAdminPass" Style="{StaticResource ObecTextBox}" Text="123456"/>
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <Button x:Name="BtnGenerate" Style="{StaticResource ObecPrimaryButton}" Height="40" Click="BtnGenerate_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource SvgIcon16}" Data="{StaticResource IconSave}"/>
+                            <TextBlock Text="สร้างไฟล์ฐานข้อมูลสถานศึกษา (.STDB)" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Border>
+        </ScrollViewer>
+    </Grid>
 </Window>

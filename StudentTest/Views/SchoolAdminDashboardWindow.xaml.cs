@@ -18,8 +18,8 @@ namespace StudentTest.Views
             // ใช้ Path.GetFileName เพื่อดึงมาแค่ชื่อไฟล์ (เช่น 1111111111_โรงเรียนทดสอบ_STUDENTTEST.STDB)
             string dbFileName = System.IO.Path.GetFileName(_activeStdbPath);
 
-            // แสดงสถานะโดยใช้แค่ชื่อไฟล์
-            TxtDbStatus.Text = $"เชื่อมต่อฐานข้อมูล: {dbFileName}\nสถานะ: พร้อมใช้งาน";
+            TxtDbStatus.Text = $"ไฟล์ฐานข้อมูลที่ใช้งาน : {dbFileName}";
+            TxtStatusBarPath.Text = $"ฐานข้อมูล : {_activeStdbPath}";
 
             LoadSchoolInfoToTopBar();
         }
@@ -76,7 +76,7 @@ namespace StudentTest.Views
         // ==========================================
         private void BtnMenuHome_Click(object sender, RoutedEventArgs e)
         {
-            TxtTopBarTitle.Text = "หน้าแรก (Overview)";
+            TxtTopBarTitle.Text = "1. หน้าหลัก (ภาพรวม)";
 
             // เคลียร์หน้าย่อยออก และซ่อนกรอบ
             MainContentArea.Content = null;
@@ -91,7 +91,7 @@ namespace StudentTest.Views
         // ==========================================
         private void BtnMenuData_Click(object sender, RoutedEventArgs e)
         {
-            TxtTopBarTitle.Text = "จัดการข้อมูลพื้นฐาน (รายวิชา, ครู, นักเรียน)";
+            TxtTopBarTitle.Text = "2. จัดการข้อมูลพื้นฐาน (รายวิชา, ครูผู้สอน, นักเรียน)";
             ViewHome.Visibility = Visibility.Collapsed;
 
             // ส่ง _activeStdbPath ไปให้ UserControl เพื่อให้มันรู้ว่าจะต่อ Database ไฟล์ไหน
@@ -104,7 +104,7 @@ namespace StudentTest.Views
         // ==========================================
         private void BtnMenuExam_Click(object sender, RoutedEventArgs e)
         {
-            TxtTopBarTitle.Text = "สร้างและจัดการโครงการสอบ";
+            TxtTopBarTitle.Text = "3. โครงการสอบและส่งออกไฟล์รายครู";
             ViewHome.Visibility = Visibility.Collapsed;
 
             // เรียกใช้ UserControl ตัวใหม่แทน
@@ -117,7 +117,7 @@ namespace StudentTest.Views
         // ==========================================
         private void BtnUpload_Click(object sender, RoutedEventArgs e)
         {
-            TxtTopBarTitle.Text = "สรุปผลการสอบและส่งออกข้อมูล";
+            TxtTopBarTitle.Text = "4. รับผลสอบและส่งออกรายงาน Excel";
 
             // ซ่อนหน้าแรก
             ViewHome.Visibility = Visibility.Collapsed;

@@ -1,37 +1,40 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Printing;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using Microsoft.Data.Sqlite;
+using StudentTest.Services;
 
 namespace StudentTest.Views
 {
     public class StudentInfoModel
     {
-        public string StudentId { get; set; }
-        public string StudentName { get; set; }
-        public string Level { get; set; }
-        public string RollNo { get; set; }
+        public string StudentId { get; set; } = string.Empty;
+        public string StudentName { get; set; } = string.Empty;
+        public string Level { get; set; } = string.Empty;
+        public string Room { get; set; } = string.Empty;
+        public string RollNo { get; set; } = string.Empty;
     }
 
     public class SheetRequest
     {
-        public StudentInfoModel Student { get; set; }
+        public StudentInfoModel? Student { get; set; }
         public int SpareIndex { get; set; }
         public bool IsBlankTemplate { get; set; }
     }
 
     public partial class AnswerSheetGeneratorWindow : Window
     {
-        private string _dbPath;
-        private TeacherSubjectModel _subject;
-        private string _schoolName;
-        private string _teacherName;
+        private readonly string _dbPath;
+        private readonly TeacherSubjectModel _subject;
+        private readonly string _schoolName;
+        private readonly string _teacherName;
+        private readonly int _effectiveTotalQuestions;
 
-        // 🌟 เปลี่ยนชื่อตัวแปรเป็น _themeBrush เพื่อให้สอดคล้องกับระบบเปลี่ยนสี
         private SolidColorBrush _themeBrush = new SolidColorBrush(Color.FromRgb(32, 56, 100));
 
         public AnswerSheetGeneratorWindow(string dbPath, TeacherSubjectModel subject, string schoolName = "โรงเรียนทดสอบระบบ", string teacherName = "ไม่ระบุ")
@@ -42,26 +45,62 @@ namespace StudentTest.Views
             _schoolName = schoolName;
             _teacherName = teacherName;
 
-            TxtSubjectName.Text = $"{_subject.SubjectCode} - {_subject.SubjectName}\n(จำนวน {_subject.TotalQuestions} ข้อ)";
+            if (_subject.TotalQuestions > 100)
+            {
+                MessageBox.Show($"วิชานี้ระบุจำนวนข้อสอบ {_subject.TotalQuestions} ข้อ แต่กระดาษคำตอบ OMR รองรับสูงสุด 100 ข้อ (4 คอลัมน์)\nระบบจะจำกัดแสดงผลที่ 100 ข้อ", "แจ้งเตือน", MessageBoxButton.OK, MessageBoxImage.Warning);
+                _effectiveTotalQuestions = 100;
+            }
+            else
+            {
+                _effectiveTotalQuestions = _subject.TotalQuestions > 0 ? _subject.TotalQuestions : 50;
+            }
+
+            TxtSubjectName.Text = $"{_subject.SubjectCode} - {_subject.SubjectName}\n(จำนวน {_effectiveTotalQuestions} ข้อ)";
             DpExamDate.SelectedDate = DateTime.Now;
 
+            LoadDefaultTermYear();
             GeneratePreview();
         }
 
-        // 🌟 ฟังก์ชันดึงสีจาก ComboBox
+        private void LoadDefaultTermYear()
+        {
+            try
+            {
+                using var connection = new SqliteConnection($"Data Source={_dbPath}");
+                connection.Open();
+                string query = _subject.ProjectId > 0
+                    ? "SELECT Semester, AcademicYear FROM ExamProjects WHERE ProjectId = @pid LIMIT 1"
+                    : "SELECT Semester, AcademicYear FROM ExamProjects ORDER BY ProjectId DESC LIMIT 1";
+
+                using var command = new SqliteCommand(query, connection);
+                if (_subject.ProjectId > 0)
+                {
+                    command.Parameters.AddWithValue("@pid", _subject.ProjectId);
+                }
+
+                using var reader = command.ExecuteReader();
+                if (reader.Read())
+                {
+                    string semester = reader["Semester"]?.ToString() ?? "1";
+                    string year = reader["AcademicYear"]?.ToString() ?? (DateTime.Now.Year + 543).ToString();
+                    TxtTermYear.Text = $"{semester}/{year}";
+                }
+            }
+            catch { }
+        }
+
         private void UpdateThemeColor()
         {
             if (CmbThemeColor?.SelectedItem is ComboBoxItem selectedItem && selectedItem.Tag != null)
             {
                 try
                 {
-                    _themeBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(selectedItem.Tag.ToString()));
+                    _themeBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(selectedItem.Tag.ToString()!));
                 }
-                catch { _themeBrush = new SolidColorBrush(Color.FromRgb(32, 56, 100)); } // สีฟ้าค่าเริ่มต้น
+                catch { _themeBrush = new SolidColorBrush(Color.FromRgb(32, 56, 100)); }
             }
         }
 
-        // 🌟 อัปเดตพรีวิวทันทีเมื่อเปลี่ยนสี
         private void CmbThemeColor_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (IsLoaded) GeneratePreview();
@@ -74,7 +113,7 @@ namespace StudentTest.Views
 
         private void BtnGenerateBlank_Click(object sender, RoutedEventArgs e)
         {
-            UpdateThemeColor(); // อัปเดตสีก่อนสร้าง
+            UpdateThemeColor();
 
             FixedDocument document = new FixedDocument();
             SheetRequest req = new SheetRequest { IsBlankTemplate = true };
@@ -98,6 +137,14 @@ namespace StudentTest.Views
             if (DocViewer.Document != null)
             {
                 PrintDialog printDialog = new PrintDialog();
+                try
+                {
+                    printDialog.PrintTicket.PageOrientation = (RbSizeA4.IsChecked == true)
+                        ? PageOrientation.Portrait
+                        : PageOrientation.Landscape;
+                }
+                catch { }
+
                 if (printDialog.ShowDialog() == true)
                 {
                     printDialog.PrintDocument(DocViewer.Document.DocumentPaginator, $"กระดาษคำตอบ_{_subject.SubjectCode}");
@@ -107,7 +154,7 @@ namespace StudentTest.Views
 
         private void GeneratePreview()
         {
-            UpdateThemeColor(); // อัปเดตสีก่อนสร้าง
+            UpdateThemeColor();
 
             FixedDocument document = new FixedDocument();
             bool isA4 = (RbSizeA4?.IsChecked == true);
@@ -121,33 +168,28 @@ namespace StudentTest.Views
 
             try
             {
-                using (var connection = new SqliteConnection($"Data Source={_dbPath}"))
-                {
-                    connection.Open();
-                    string query = "SELECT * FROM Students WHERE Level = @level ORDER BY StudentId";
-                    using (var command = new SqliteCommand(query, connection))
-                    {
-                        command.Parameters.AddWithValue("@level", _subject.ClassLevel);
-                        using (var reader = command.ExecuteReader())
-                        {
-                            int rollNumber = 1;
-                            while (reader.Read())
-                            {
-                                string fullName = "";
-                                try { fullName = $"{reader["FirstName"]} {reader["LastName"]}".Trim(); }
-                                catch { try { fullName = reader["StudentName"].ToString(); } catch { fullName = "ไม่ระบุชื่อ"; } }
+                using var connection = new SqliteConnection($"Data Source={_dbPath}");
+                connection.Open();
+                string query = "SELECT StudentId, StudentName, Level, COALESCE(Room, '') AS Room FROM Students WHERE Level = @level ORDER BY Room, StudentId";
+                using var command = new SqliteCommand(query, connection);
+                command.Parameters.AddWithValue("@level", _subject.ClassLevel);
+                using var reader = command.ExecuteReader();
 
-                                students.Add(new StudentInfoModel
-                                {
-                                    StudentId = reader["StudentId"].ToString(),
-                                    StudentName = fullName,
-                                    Level = reader["Level"].ToString(),
-                                    RollNo = rollNumber.ToString()
-                                });
-                                rollNumber++;
-                            }
-                        }
-                    }
+                var roomRollCounter = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                while (reader.Read())
+                {
+                    string room = reader["Room"]?.ToString() ?? string.Empty;
+                    int nextRoll = roomRollCounter.TryGetValue(room, out int cur) ? cur + 1 : 1;
+                    roomRollCounter[room] = nextRoll;
+
+                    students.Add(new StudentInfoModel
+                    {
+                        StudentId = reader["StudentId"]?.ToString() ?? string.Empty,
+                        StudentName = reader["StudentName"]?.ToString() ?? "ไม่ระบุชื่อ",
+                        Level = reader["Level"]?.ToString() ?? string.Empty,
+                        Room = room,
+                        RollNo = nextRoll.ToString()
+                    });
                 }
             }
             catch { }
@@ -166,11 +208,10 @@ namespace StudentTest.Views
                 }
             }
 
-            int spareCount = 1;
-            object txtObj = this.FindName("TxtSpareCount");
-            if (txtObj is TextBox txtSpare && int.TryParse(txtSpare.Text, out int count))
+            int spareCount = 0;
+            if (int.TryParse(TxtSpareCount?.Text.Trim(), out int parsedSpare))
             {
-                spareCount = count > 0 ? count : 1;
+                spareCount = Math.Max(0, parsedSpare);
             }
 
             for (int i = 1; i <= spareCount; i++)
@@ -190,7 +231,7 @@ namespace StudentTest.Views
                 for (int i = 0; i < allRequests.Count; i += 2)
                 {
                     SheetRequest req1 = allRequests[i];
-                    SheetRequest req2 = (i + 1 < allRequests.Count) ? allRequests[i + 1] : null;
+                    SheetRequest? req2 = (i + 1 < allRequests.Count) ? allRequests[i + 1] : null;
                     document.Pages.Add(CreateDoublePage(req1, req2));
                 }
             }
@@ -200,11 +241,7 @@ namespace StudentTest.Views
 
         private PageContent CreateSinglePage(SheetRequest req)
         {
-            FixedPage page = new FixedPage();
-            page.Width = 794;
-            page.Height = 1123;
-            page.Background = Brushes.White;
-
+            FixedPage page = new FixedPage { Width = 794, Height = 1123, Background = Brushes.White };
             UIElement sheet = CreateSingleSheetUI(req.Student, req.SpareIndex, req.IsBlankTemplate);
             page.Children.Add(sheet);
 
@@ -213,12 +250,9 @@ namespace StudentTest.Views
             return pageContent;
         }
 
-        private PageContent CreateDoublePage(SheetRequest req1, SheetRequest req2)
+        private PageContent CreateDoublePage(SheetRequest? req1, SheetRequest? req2)
         {
-            FixedPage page = new FixedPage();
-            page.Width = 1123;
-            page.Height = 794;
-            page.Background = Brushes.White;
+            FixedPage page = new FixedPage { Width = 1123, Height = 794, Background = Brushes.White };
 
             Grid mainGrid = new Grid { Width = 1123, Height = 794 };
             mainGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -241,8 +275,7 @@ namespace StudentTest.Views
             if (req1 != null)
             {
                 UIElement sheet1 = CreateSingleSheetUI(req1.Student, req1.SpareIndex, req1.IsBlankTemplate);
-                Viewbox vb1 = new Viewbox { Stretch = Stretch.Uniform, Margin = new Thickness(15) };
-                vb1.Child = sheet1;
+                Viewbox vb1 = new Viewbox { Stretch = Stretch.Uniform, Margin = new Thickness(15), Child = sheet1 };
                 Grid.SetColumn(vb1, 0);
                 mainGrid.Children.Add(vb1);
             }
@@ -250,8 +283,7 @@ namespace StudentTest.Views
             if (req2 != null)
             {
                 UIElement sheet2 = CreateSingleSheetUI(req2.Student, req2.SpareIndex, req2.IsBlankTemplate);
-                Viewbox vb2 = new Viewbox { Stretch = Stretch.Uniform, Margin = new Thickness(15) };
-                vb2.Child = sheet2;
+                Viewbox vb2 = new Viewbox { Stretch = Stretch.Uniform, Margin = new Thickness(15), Child = sheet2 };
                 Grid.SetColumn(vb2, 1);
                 mainGrid.Children.Add(vb2);
             }
@@ -262,7 +294,7 @@ namespace StudentTest.Views
             return pageContent;
         }
 
-        private UIElement CreateSingleSheetUI(StudentInfoModel student, int spareIndex, bool isBlankTemplate)
+        private UIElement CreateSingleSheetUI(StudentInfoModel? student, int spareIndex, bool isBlankTemplate)
         {
             Grid pageGrid = new Grid { Width = 794, Height = 1123, Background = Brushes.White };
             pageGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(45) });
@@ -272,7 +304,7 @@ namespace StudentTest.Views
 
             DockPanel mainContent = new DockPanel { Margin = new Thickness(10, 20, 35, 20), LastChildFill = false };
 
-            string barcodeData = "";
+            string barcodeData;
             if (isBlankTemplate) barcodeData = $"TEMPLATE-{_subject.SubjectCode}";
             else if (spareIndex > 0) barcodeData = $"SPARE{spareIndex:D2}-{_subject.SubjectCode}";
             else barcodeData = $"{(student != null ? student.StudentId : "00000")}-{_subject.SubjectCode}";
@@ -282,7 +314,6 @@ namespace StudentTest.Views
             mainContent.Children.Add(footerSection);
 
             StackPanel topContent = new StackPanel();
-
             topContent.Children.Add(CreateHeaderSection(student, spareIndex, isBlankTemplate));
             topContent.Children.Add(CreateWarningSection());
             topContent.Children.Add(new Rectangle { Height = 18 });
@@ -310,7 +341,7 @@ namespace StudentTest.Views
             parentGrid.Children.Add(marksPanel);
         }
 
-        private Border CreateHeaderSection(StudentInfoModel student, int spareIndex, bool isBlankTemplate)
+        private Border CreateHeaderSection(StudentInfoModel? student, int spareIndex, bool isBlankTemplate)
         {
             Border outerBorder = new Border { BorderBrush = _themeBrush, BorderThickness = new Thickness(1), Height = 242 };
             Grid headerGrid = new Grid();
@@ -332,7 +363,7 @@ namespace StudentTest.Views
             leftColGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             leftColGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
-            Border b0 = new Border { BorderBrush = _themeBrush, BorderThickness = new Thickness(0, 0, 1, 1), Padding = new Thickness(5, 5, 5, 5) };
+            Border b0 = new Border { BorderBrush = _themeBrush, BorderThickness = new Thickness(0, 0, 1, 1), Padding = new Thickness(5) };
             b0.Child = new TextBlock { Text = "กรรมการคุมสอบระบาย", FontSize = 11, FontWeight = FontWeights.Bold, TextAlignment = TextAlignment.Center, Foreground = _themeBrush };
             Grid.SetRow(b0, 0); leftColGrid.Children.Add(b0);
 
@@ -350,41 +381,45 @@ namespace StudentTest.Views
 
             Grid.SetRow(leftColGrid, 1); Grid.SetColumn(leftColGrid, 0); headerGrid.Children.Add(leftColGrid);
 
-            Grid middleGrid = new Grid { Margin = new Thickness(15, 10, 15, 10) };
+            Grid middleGrid = new Grid { Margin = new Thickness(15, 8, 15, 8) };
             middleGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-            middleGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Auto) });
+            middleGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
             StackPanel infoPanel = new StackPanel();
-            infoPanel.Children.Add(new TextBlock { Text = $"วิชา: {_subject.SubjectName} ({_subject.SubjectCode})", FontSize = 15, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 5) });
-            infoPanel.Children.Add(new TextBlock { Text = $"วันที่สอบ: {DpExamDate.SelectedDate?.ToString("dd/MM/yyyy")}      เวลา: {TxtTimeLimit.Text} นาที", FontSize = 13, Margin = new Thickness(0, 0, 0, 15) });
+            infoPanel.Children.Add(new TextBlock { Text = $"วิชา: {_subject.SubjectName} ({_subject.SubjectCode})", FontSize = 14.5, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 4) });
+            string termYear = string.IsNullOrWhiteSpace(TxtTermYear.Text) ? "-" : TxtTermYear.Text.Trim();
+            infoPanel.Children.Add(new TextBlock { Text = $"ภาคเรียน: {termYear}   วันที่สอบ: {DpExamDate.SelectedDate?.ToString("dd/MM/yyyy")}   เวลา: {TxtTimeLimit.Text} นาที", FontSize = 12, Margin = new Thickness(0, 0, 0, 12) });
 
-            string studentIdToShade = "";
+            string studentIdToShade = string.Empty;
 
             if (isBlankTemplate)
             {
-                infoPanel.Children.Add(new TextBlock { Text = "ชื่อ-สกุล  ....................................................................................................", FontSize = 15, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 8) });
-                infoPanel.Children.Add(new TextBlock { Text = "ชั้น  ...................................      เลขที่  ...................................", FontSize = 15, FontWeight = FontWeights.Bold });
+                infoPanel.Children.Add(new TextBlock { Text = "ชื่อ-สกุล  ..................................................................................", FontSize = 14.5, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 8) });
+                infoPanel.Children.Add(new TextBlock { Text = "ชั้น  ..............................      เลขที่  ..............................", FontSize = 14.5, FontWeight = FontWeights.Bold });
             }
             else
             {
-                infoPanel.Children.Add(new TextBlock { Text = $"ชื่อ-สกุล  {(student != null ? student.StudentName : ".............................................................................")}", FontSize = 15, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 8) });
-                infoPanel.Children.Add(new TextBlock { Text = $"ชั้น  {(student != null ? student.Level : "....................")}      เลขที่  {(student != null ? student.RollNo : "....................")}", FontSize = 15, FontWeight = FontWeights.Bold });
+                string classDisplay = student != null
+                    ? (string.IsNullOrWhiteSpace(student.Room) ? student.Level : $"{student.Level}/{student.Room}")
+                    : "....................";
+                infoPanel.Children.Add(new TextBlock { Text = $"ชื่อ-สกุล  {(student != null ? student.StudentName : ".....................................................................")}", FontSize = 14.5, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 8) });
+                infoPanel.Children.Add(new TextBlock { Text = $"ชั้น  {classDisplay}      เลขที่  {(student != null ? student.RollNo : "....................")}", FontSize = 14.5, FontWeight = FontWeights.Bold });
                 if (spareIndex == 0 && student != null) studentIdToShade = student.StudentId;
             }
 
             Grid.SetRow(infoPanel, 0); middleGrid.Children.Add(infoPanel);
 
-            Grid sigGrid = new Grid { Margin = new Thickness(0, 10, 0, 0), VerticalAlignment = VerticalAlignment.Bottom };
+            Grid sigGrid = new Grid { Margin = new Thickness(0, 8, 0, 0), VerticalAlignment = VerticalAlignment.Bottom };
             sigGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             sigGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-            Border sigBorder1 = new Border { BorderBrush = _themeBrush, BorderThickness = new Thickness(1), Padding = new Thickness(10, 15, 10, 10), Margin = new Thickness(0, 0, 5, 0) };
+            Border sigBorder1 = new Border { BorderBrush = _themeBrush, BorderThickness = new Thickness(1), Padding = new Thickness(10, 14, 10, 8), Margin = new Thickness(0, 0, 5, 0) };
             StackPanel sig1 = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
             sig1.Children.Add(new TextBlock { Text = "(ลงชื่อ)...........................................", FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center });
             sig1.Children.Add(new TextBlock { Text = "ลายมือชื่อผู้เข้าสอบ", FontSize = 10, Foreground = Brushes.Gray, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 0) });
             sigBorder1.Child = sig1; Grid.SetColumn(sigBorder1, 0); sigGrid.Children.Add(sigBorder1);
 
-            Border sigBorder2 = new Border { BorderBrush = _themeBrush, BorderThickness = new Thickness(1), Padding = new Thickness(10, 15, 10, 10), Margin = new Thickness(5, 0, 0, 0) };
+            Border sigBorder2 = new Border { BorderBrush = _themeBrush, BorderThickness = new Thickness(1), Padding = new Thickness(10, 14, 10, 8), Margin = new Thickness(5, 0, 0, 0) };
             StackPanel sig2 = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
             sig2.Children.Add(new TextBlock { Text = "(ลงชื่อ)...........................................", FontSize = 12, HorizontalAlignment = HorizontalAlignment.Center });
             sig2.Children.Add(new TextBlock { Text = "ลายมือชื่อกรรมการคุมสอบ", FontSize = 10, Foreground = Brushes.Gray, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 0) });
@@ -412,12 +447,12 @@ namespace StudentTest.Views
             Grid.SetRow(titleBorder, 0); Grid.SetColumnSpan(titleBorder, digits);
             idGrid.Children.Add(titleBorder);
 
-            string safeId = (studentId ?? "").PadLeft(digits, '0');
+            string safeId = (studentId ?? string.Empty).PadLeft(digits, '0');
             if (safeId.Length > digits) safeId = safeId.Substring(safeId.Length - digits);
 
             for (int c = 0; c < digits; c++)
             {
-                char currentDigitChar = (!string.IsNullOrWhiteSpace(studentId)) ? safeId[c] : ' ';
+                char currentDigitChar = !string.IsNullOrWhiteSpace(studentId) ? safeId[c] : ' ';
                 string currentDigit = currentDigitChar.ToString().Trim();
 
                 Border writeBox = new Border { BorderBrush = _themeBrush, BorderThickness = new Thickness(0, 1, (c == digits - 1 ? 0 : 1), 1), Background = new SolidColorBrush(Color.FromRgb(240, 245, 250)) };
@@ -427,11 +462,10 @@ namespace StudentTest.Views
 
                 for (int r = 0; r <= 9; r++)
                 {
-                    bool isShaded = (!string.IsNullOrWhiteSpace(studentId) && currentDigit == r.ToString());
+                    bool isShaded = !string.IsNullOrWhiteSpace(studentId) && currentDigit == r.ToString();
                     Grid bubble = CreateBubble(r.ToString(), isShaded);
 
-                    Border cellBorder = new Border { BorderBrush = _themeBrush, BorderThickness = new Thickness(0, 0, (c == digits - 1 ? 0 : 1), 0) };
-                    cellBorder.Child = bubble;
+                    Border cellBorder = new Border { BorderBrush = _themeBrush, BorderThickness = new Thickness(0, 0, (c == digits - 1 ? 0 : 1), 0), Child = bubble };
                     Grid.SetRow(cellBorder, r + 2);
                     Grid.SetColumn(cellBorder, c);
                     idGrid.Children.Add(cellBorder);
@@ -498,8 +532,7 @@ namespace StudentTest.Views
             exPanel.Children.Add(CreateExampleRow(4));
             Grid.SetColumn(exPanel, 1); topGrid.Children.Add(exPanel);
 
-            Border topBorder = new Border { BorderBrush = _themeBrush, BorderThickness = new Thickness(0, 0, 0, 1) };
-            topBorder.Child = topGrid;
+            Border topBorder = new Border { BorderBrush = _themeBrush, BorderThickness = new Thickness(0, 0, 0, 1), Child = topGrid };
             Grid.SetRow(topBorder, 0); mainGrid.Children.Add(topBorder);
 
             StackPanel testSetSp = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
@@ -572,7 +605,7 @@ namespace StudentTest.Views
             });
 
             int itemsPerCol = 25;
-            int totalCols = (int)Math.Ceiling((double)_subject.TotalQuestions / itemsPerCol);
+            int totalCols = (int)Math.Ceiling((double)_effectiveTotalQuestions / itemsPerCol);
 
             Grid qGrid = new Grid();
             for (int i = 0; i < totalCols; i++) qGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -581,7 +614,7 @@ namespace StudentTest.Views
             for (int c = 0; c < totalCols; c++)
             {
                 StackPanel colPanel = new StackPanel { Margin = new Thickness(5, 0, 5, 0) };
-                for (int i = 0; i < itemsPerCol && currentQ <= _subject.TotalQuestions; i++)
+                for (int i = 0; i < itemsPerCol && currentQ <= _effectiveTotalQuestions; i++)
                 {
                     colPanel.Children.Add(CreateQuestionRow(currentQ));
                     currentQ++;
@@ -646,41 +679,31 @@ namespace StudentTest.Views
 
             Grid mainGrid = new Grid();
             mainGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            mainGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             mainGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             mainGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             mainGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             mainGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-            Border blueBox = new Border { Background = _themeBrush, Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 10, 5) };
+            Border blueBox = new Border { Background = _themeBrush, Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 10, 5), VerticalAlignment = VerticalAlignment.Center };
             blueBox.Child = new TextBlock { Text = "เครื่องจะตรวจข้อมูลตามที่ท่านระบาย", Foreground = Brushes.White, FontSize = 11, FontWeight = FontWeights.Bold };
             Grid.SetRow(blueBox, 0); Grid.SetColumn(blueBox, 0); mainGrid.Children.Add(blueBox);
 
-            StackPanel circles = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 5) };
-            for (int i = 0; i < 22; i++) circles.Children.Add(new Ellipse { Width = 12, Height = 12, Stroke = _themeBrush, StrokeThickness = 1, Margin = new Thickness(2, 0, 2, 0) });
+            StackPanel circles = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 5) };
+            for (int i = 0; i < 16; i++) circles.Children.Add(new Ellipse { Width = 11, Height = 11, Stroke = _themeBrush, StrokeThickness = 1, Margin = new Thickness(2, 0, 2, 0) });
             Grid.SetRow(circles, 0); Grid.SetColumn(circles, 1); mainGrid.Children.Add(circles);
 
-            StackPanel bars = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom };
-            Random rnd = new Random(barcodeData.GetHashCode());
-            for (int i = 0; i < 35; i++)
-            {
-                int barWidth = rnd.Next(1, 4);
-                int spaceWidth = rnd.Next(1, 3);
-                bars.Children.Add(new Rectangle { Width = barWidth, Height = 30, Fill = Brushes.Black, Margin = new Thickness(0, 0, spaceWidth, 0) });
-            }
-            Grid.SetRow(bars, 0); Grid.SetColumn(bars, 3); mainGrid.Children.Add(bars);
+            StackPanel barcodePanel = BarcodeHelper.CreateCode39Visual(barcodeData, barHeight: 26, narrowWidth: 0.9, wideWidth: 2.0, fontSize: 8.5);
+            Grid.SetRow(barcodePanel, 0); Grid.SetRowSpan(barcodePanel, 2); Grid.SetColumn(barcodePanel, 2);
+            mainGrid.Children.Add(barcodePanel);
 
-            Grid textGrid = new Grid();
+            Grid textGrid = new Grid { Margin = new Thickness(0, 2, 10, 0) };
             textGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             textGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             TextBlock leftText = new TextBlock { Text = $"โรงเรียน: {_schoolName}", FontSize = 11, Foreground = Brushes.Gray, FontWeight = FontWeights.Bold };
             Grid.SetColumn(leftText, 0); textGrid.Children.Add(leftText);
             TextBlock rightText = new TextBlock { Text = $"วิชา: {_subject.SubjectName} | ครูผู้สอน: {_teacherName}", FontSize = 11, Foreground = Brushes.Gray, HorizontalAlignment = HorizontalAlignment.Right };
             Grid.SetColumn(rightText, 1); textGrid.Children.Add(rightText);
-            Grid.SetRow(textGrid, 1); Grid.SetColumn(textGrid, 0); Grid.SetColumnSpan(textGrid, 3); mainGrid.Children.Add(textGrid);
-
-            TextBlock bcText = new TextBlock { Text = $"*{barcodeData}*", FontSize = 9, FontFamily = new FontFamily("Consolas"), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 2, 0, 0) };
-            Grid.SetRow(bcText, 1); Grid.SetColumn(bcText, 3); mainGrid.Children.Add(bcText);
+            Grid.SetRow(textGrid, 1); Grid.SetColumn(textGrid, 0); Grid.SetColumnSpan(textGrid, 2); mainGrid.Children.Add(textGrid);
 
             wrapper.Children.Add(mainGrid);
             return wrapper;

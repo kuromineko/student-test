@@ -1,19 +1,18 @@
 ﻿using System;
 using System.Windows;
 using Microsoft.Data.Sqlite;
+using StudentTest.Services;
 
 namespace StudentTest.Views
 {
     public partial class AddTeacherWindow : Window
     {
-        private string _dbPath;
+        private readonly string _dbPath;
 
         public AddTeacherWindow(string dbPath)
         {
             InitializeComponent();
             _dbPath = dbPath;
-
-            // สร้างรหัสผ่านเริ่มต้นให้สุ่มง่ายๆ เผื่อแอดมินขี้เกียจพิมพ์ (เช่น 1234)
             TxtPassword.Text = "1234";
         }
 
@@ -25,25 +24,23 @@ namespace StudentTest.Views
                 return;
             }
 
-            // รับค่าจากหน้าจอ
             string code = TxtTeacherId.Text.Trim();
             string fullName = TxtTeacherName.Text.Trim();
             string password = TxtPassword.Text.Trim();
 
-            // 🌟 พระเอกของเรา: แยกชื่อและนามสกุลด้วยช่องว่าง
             string[] nameParts = fullName.Split(new[] { ' ' }, 2, StringSplitOptions.RemoveEmptyEntries);
-            string firstName = nameParts.Length > 0 ? nameParts[0] : "";
-            string lastName = nameParts.Length > 1 ? nameParts[1] : ""; // ถ้าพิมพ์แค่ชื่อ ไม่เว้นวรรคนามสกุล ก็จะว่างไว้
+            string firstName = nameParts.Length > 0 ? nameParts[0] : string.Empty;
+            string lastName = nameParts.Length > 1 ? nameParts[1] : string.Empty;
 
             try
             {
                 using (var connection = new SqliteConnection($"Data Source={_dbPath}"))
                 {
                     connection.Open();
+                    SchoolDatabaseService.EnsureSchema(connection);
 
-                    // 🌟 เปลี่ยนคำสั่ง SQL ให้ตรงกับชื่อคอลัมน์ในฐานข้อมูลเป๊ะๆ
                     string insertQuery = @"
-                        INSERT INTO Teachers (TeacherCode, FirstName, LastName, Password) 
+                        INSERT INTO Teachers (TeacherCode, FirstName, LastName, Password)
                         VALUES (@code, @fname, @lname, @password)";
 
                     using (var command = new SqliteCommand(insertQuery, connection))
@@ -51,7 +48,7 @@ namespace StudentTest.Views
                         command.Parameters.AddWithValue("@code", code);
                         command.Parameters.AddWithValue("@fname", firstName);
                         command.Parameters.AddWithValue("@lname", lastName);
-                        command.Parameters.AddWithValue("@password", password);
+                        command.Parameters.AddWithValue("@password", PasswordHasher.HashPassword(password));
                         command.ExecuteNonQuery();
                     }
                 }

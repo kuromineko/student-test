@@ -33,11 +33,17 @@ namespace StudentTest.Views
                 return;
             }
 
-            string newCitizenId = TxtCitizenId.Text.Trim(); // รับค่าบัตร ปชช. ที่แก้ไข
+            string newCitizenId = TxtCitizenId.Text.Trim();
             string id = TxtStudentId.Text.Trim();
             string newName = TxtStudentName.Text.Trim();
             string newLevel = CmbLevel.Text.Trim();
             string newRoom = TxtRoom.Text.Trim();
+
+            if (newCitizenId.Length != 13 || !newCitizenId.All(char.IsDigit))
+            {
+                MessageBox.Show("กรุณากรอกเลขประจำตัวประชาชนเป็นตัวเลขให้ครบ 13 หลัก", "แจ้งเตือน", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
 
             try
             {

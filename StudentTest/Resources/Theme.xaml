@@ -1,0 +1,207 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- ชุดสีมาตรฐาน สพฐ. สไตล์ BookMark 2551 (ปรับให้สะอาด คมชัด อ่านง่าย) -->
+    <SolidColorBrush x:Key="ObecNavyBrush" Color="#1B3B6F"/>
+    <SolidColorBrush x:Key="ObecBlueBrush" Color="#24569A"/>
+    <SolidColorBrush x:Key="ObecBlueHoverBrush" Color="#1D457C"/>
+    <SolidColorBrush x:Key="ObecGoldBrush" Color="#C9A227"/>
+    <SolidColorBrush x:Key="ObecSurfaceBgBrush" Color="#EEF2F6"/>
+    <SolidColorBrush x:Key="ObecPanelHeaderBgBrush" Color="#E3ECF7"/>
+    <SolidColorBrush x:Key="ObecBorderBrush" Color="#C5D2E0"/>
+    <SolidColorBrush x:Key="ObecTextPrimaryBrush" Color="#1E293B"/>
+    <SolidColorBrush x:Key="ObecTextMutedBrush" Color="#5A6A7E"/>
+    <SolidColorBrush x:Key="ObecSuccessBrush" Color="#1E7E4A"/>
+    <SolidColorBrush x:Key="ObecWarningBrush" Color="#C87A19"/>
+    <SolidColorBrush x:Key="ObecDangerBrush" Color="#B83227"/>
+    <SolidColorBrush x:Key="ObecPurpleBrush" Color="#63429A"/>
+
+    <!-- สไตล์ปุ่มมาตรฐานแบบ BookMark (กรอบชัด กดง่าย ไม่มีมุมฟุ้ง) -->
+    <Style x:Key="ObecButtonBase" TargetType="Button">
+        <Setter Property="FontFamily" Value="Tahoma"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="Padding" Value="12,6"/>
+        <Setter Property="Height" Value="34"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="border"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="3"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="border" Property="Opacity" Value="0.90"/>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="border" Property="Opacity" Value="0.80"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="border" Property="Opacity" Value="0.45"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="ObecPrimaryButton" TargetType="Button" BasedOn="{StaticResource ObecButtonBase}">
+        <Setter Property="Background" Value="{StaticResource ObecBlueBrush}"/>
+        <Setter Property="BorderBrush" Value="#163A6C"/>
+        <Setter Property="Foreground" Value="White"/>
+    </Style>
+
+    <Style x:Key="ObecSuccessButton" TargetType="Button" BasedOn="{StaticResource ObecButtonBase}">
+        <Setter Property="Background" Value="{StaticResource ObecSuccessBrush}"/>
+        <Setter Property="BorderBrush" Value="#155D36"/>
+        <Setter Property="Foreground" Value="White"/>
+    </Style>
+
+    <Style x:Key="ObecWarningButton" TargetType="Button" BasedOn="{StaticResource ObecButtonBase}">
+        <Setter Property="Background" Value="{StaticResource ObecWarningBrush}"/>
+        <Setter Property="BorderBrush" Value="#9A5D10"/>
+        <Setter Property="Foreground" Value="White"/>
+    </Style>
+
+    <Style x:Key="ObecDangerButton" TargetType="Button" BasedOn="{StaticResource ObecButtonBase}">
+        <Setter Property="Background" Value="{StaticResource ObecDangerBrush}"/>
+        <Setter Property="BorderBrush" Value="#8C231B"/>
+        <Setter Property="Foreground" Value="White"/>
+    </Style>
+
+    <Style x:Key="ObecSecondaryButton" TargetType="Button" BasedOn="{StaticResource ObecButtonBase}">
+        <Setter Property="Background" Value="#F7F9FC"/>
+        <Setter Property="BorderBrush" Value="#B4C4D6"/>
+        <Setter Property="Foreground" Value="{StaticResource ObecTextPrimaryBrush}"/>
+    </Style>
+
+    <Style x:Key="ObecPurpleButton" TargetType="Button" BasedOn="{StaticResource ObecButtonBase}">
+        <Setter Property="Background" Value="{StaticResource ObecPurpleBrush}"/>
+        <Setter Property="BorderBrush" Value="#482F73"/>
+        <Setter Property="Foreground" Value="White"/>
+    </Style>
+
+    <!-- ปุ่มเมนูซ้ายแบบ BookMark 2551 (แบ่งเป็นขั้นตอนชัดเจน) -->
+    <Style x:Key="ObecSidebarButton" TargetType="Button" BasedOn="{StaticResource ObecButtonBase}">
+        <Setter Property="Height" Value="44"/>
+        <Setter Property="Margin" Value="8,0,8,6"/>
+        <Setter Property="Padding" Value="12,0"/>
+        <Setter Property="HorizontalContentAlignment" Value="Left"/>
+        <Setter Property="Background" Value="#254A82"/>
+        <Setter Property="BorderBrush" Value="#325D9C"/>
+        <Setter Property="Foreground" Value="White"/>
+        <Setter Property="FontSize" Value="13"/>
+    </Style>
+
+    <!-- สไตล์กล่องหมวดหมู่แบบ BookMark 2551 (มีแถบหัวสีน้ำเงินอ่อน + ขอบชัดเจน) -->
+    <Style x:Key="ObecCardBorder" TargetType="Border">
+        <Setter Property="Background" Value="White"/>
+        <Setter Property="BorderBrush" Value="{StaticResource ObecBorderBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="3"/>
+    </Style>
+
+    <!-- สไตล์ DataGrid มาตรฐานตาราง สพฐ. -->
+    <Style x:Key="ObecDataGrid" TargetType="DataGrid">
+        <Setter Property="Background" Value="White"/>
+        <Setter Property="BorderBrush" Value="{StaticResource ObecBorderBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="HorizontalGridLinesBrush" Value="#E2E8F0"/>
+        <Setter Property="VerticalGridLinesBrush" Value="#E2E8F0"/>
+        <Setter Property="AlternatingRowBackground" Value="#F8FAFC"/>
+        <Setter Property="RowHeaderWidth" Value="0"/>
+        <Setter Property="FontFamily" Value="Tahoma"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="ColumnHeaderHeight" Value="36"/>
+        <Setter Property="MinRowHeight" Value="34"/>
+        <Setter Property="CanUserAddRows" Value="False"/>
+        <Setter Property="AutoGenerateColumns" Value="False"/>
+        <Setter Property="IsReadOnly" Value="True"/>
+        <Setter Property="SelectionMode" Value="Single"/>
+        <Setter Property="ColumnHeaderStyle">
+            <Setter.Value>
+                <Style TargetType="DataGridColumnHeader">
+                    <Setter Property="Background" Value="#DCE7F5"/>
+                    <Setter Property="Foreground" Value="#1B3B6F"/>
+                    <Setter Property="FontWeight" Value="Bold"/>
+                    <Setter Property="Padding" Value="10,6"/>
+                    <Setter Property="BorderBrush" Value="#B9C9DC"/>
+                    <Setter Property="BorderThickness" Value="0,0,1,1"/>
+                </Style>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- สไตล์ TextBox & ComboBox แบบฟอร์มราชการชัดตา -->
+    <Style x:Key="ObecTextBox" TargetType="TextBox">
+        <Setter Property="FontFamily" Value="Tahoma"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="Height" Value="32"/>
+        <Setter Property="Padding" Value="8,4"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="BorderBrush" Value="#B4C4D6"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Background" Value="White"/>
+    </Style>
+
+    <Style x:Key="ObecPasswordBox" TargetType="PasswordBox">
+        <Setter Property="FontFamily" Value="Tahoma"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="Height" Value="32"/>
+        <Setter Property="Padding" Value="8,4"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="BorderBrush" Value="#B4C4D6"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Background" Value="White"/>
+    </Style>
+
+    <Style x:Key="ObecComboBox" TargetType="ComboBox">
+        <Setter Property="FontFamily" Value="Tahoma"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="Height" Value="32"/>
+        <Setter Property="Padding" Value="8,4"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="BorderBrush" Value="#B4C4D6"/>
+        <Setter Property="BorderThickness" Value="1"/>
+    </Style>
+
+    <!-- สไตล์ SVG Icon ภายในปุ่มและหัวข้อ -->
+    <Style x:Key="SvgIcon14" TargetType="Path">
+        <Setter Property="Width" Value="14"/>
+        <Setter Property="Height" Value="14"/>
+        <Setter Property="Stretch" Value="Uniform"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Margin" Value="0,0,6,0"/>
+        <Setter Property="Fill" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Control}}"/>
+    </Style>
+
+    <Style x:Key="SvgIcon16" TargetType="Path">
+        <Setter Property="Width" Value="16"/>
+        <Setter Property="Height" Value="16"/>
+        <Setter Property="Stretch" Value="Uniform"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Margin" Value="0,0,7,0"/>
+        <Setter Property="Fill" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Control}}"/>
+    </Style>
+
+    <Style x:Key="SvgIcon20" TargetType="Path">
+        <Setter Property="Width" Value="20"/>
+        <Setter Property="Height" Value="20"/>
+        <Setter Property="Stretch" Value="Uniform"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Margin" Value="0,0,8,0"/>
+        <Setter Property="Fill" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Control}}"/>
+    </Style>
+
+</ResourceDictionary>
+

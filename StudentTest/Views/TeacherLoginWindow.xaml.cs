@@ -1,51 +1,48 @@
 ﻿using System;
 using System.Windows;
-using Microsoft.Win32;
 using Microsoft.Data.Sqlite;
+using Microsoft.Win32;
+using StudentTest.Services;
 
 namespace StudentTest.Views
 {
     public partial class TeacherLoginWindow : Window
     {
-        private string _selectedDbPath = "";
+        public string SelectedDbPath { get; private set; } = string.Empty;
+        public string LoggedInTeacherCode { get; private set; } = string.Empty;
+        public string LoggedInTeacherName { get; private set; } = string.Empty;
 
         public TeacherLoginWindow()
         {
             InitializeComponent();
         }
 
-        // ==========================================
-        // 1. ปุ่มค้นหาไฟล์ฐานข้อมูลที่แอดมินให้มา
-        // ==========================================
         private void BtnBrowse_Click(object sender, RoutedEventArgs e)
         {
-            OpenFileDialog openFileDialog = new OpenFileDialog();
-            openFileDialog.Filter = "StudentTest Database (*.STDB)|*.STDB";
-            openFileDialog.Title = "เลือกไฟล์ข้อมูลรายวิชาของคุณ";
+            OpenFileDialog openFileDialog = new OpenFileDialog
+            {
+                Filter = "StudentTest Database (*.STDB)|*.STDB",
+                Title = "เลือกไฟล์ข้อมูลรายวิชาของคุณ"
+            };
 
             if (openFileDialog.ShowDialog() == true)
             {
-                _selectedDbPath = openFileDialog.FileName;
-                TxtDbPath.Text = _selectedDbPath; // แสดง path ในช่อง Textbox
+                SelectedDbPath = openFileDialog.FileName;
+                TxtDbPath.Text = SelectedDbPath;
             }
         }
 
-        // ==========================================
-        // 2. ปุ่มเข้าสู่ระบบ (เวอร์ชันค้นหาแม่นยำ)
-        // ==========================================
         private void BtnLogin_Click(object sender, RoutedEventArgs e)
         {
             string username = TxtUsername.Text.Trim();
             string password = TxtPassword.Password.Trim();
 
-            // เช็คว่าเลือกไฟล์หรือยัง
-            if (string.IsNullOrEmpty(_selectedDbPath))
+            if (string.IsNullOrEmpty(SelectedDbPath))
             {
                 MessageBox.Show("กรุณาเลือกไฟล์ข้อมูลรายวิชา (.STDB) ก่อนครับ", "แจ้งเตือน", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
-            // เช็คว่ากรอกข้อมูลครบไหม
             if (string.IsNullOrEmpty(username) || string.IsNullOrEmpty(password))
             {
                 MessageBox.Show("กรุณากรอกรหัสประจำตัวและรหัสผ่านให้ครบถ้วน", "แจ้งเตือน", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -54,39 +51,62 @@ namespace StudentTest.Views
 
             try
             {
-                using (var connection = new SqliteConnection($"Data Source={_selectedDbPath}"))
+                using var connection = new SqliteConnection($"Data Source={SelectedDbPath}");
+                connection.Open();
+                SchoolDatabaseService.EnsureSchema(connection);
+
+                string query = @"SELECT TeacherId, TeacherCode, FirstName, LastName, Password
+                                 FROM Teachers
+                                 WHERE TeacherCode = @code";
+
+                using var command = new SqliteCommand(query, connection);
+                command.Parameters.AddWithValue("@code", username);
+
+                long matchedDbId = -1;
+                string? storedPassword = null;
+                string teacherCode = username;
+                string teacherName = string.Empty;
+
+                using (var reader = command.ExecuteReader())
                 {
-                    connection.Open();
-                    // 🌟 อัปเกรดคำสั่ง: ให้ค้นหาจากทั้งช่อง TeacherId และ TeacherCode เผื่อไว้เลย
-                    string query = "SELECT * FROM Teachers WHERE (TeacherId = @user OR TeacherCode = @user) AND Password = @pass";
-
-                    using (var command = new SqliteCommand(query, connection))
+                    if (reader.Read())
                     {
-                        command.Parameters.AddWithValue("@user", username);
-                        command.Parameters.AddWithValue("@pass", password);
-
-                        using (var reader = command.ExecuteReader())
+                        string? dbPass = reader["Password"]?.ToString();
+                        if (PasswordHasher.VerifyPassword(password, dbPass))
                         {
-                            if (reader.Read())
-                            {
-                                // ค้นหาชื่อครู (ใช้ Try-Catch ครอบไว้รองรับฐานข้อมูลทุกเวอร์ชัน)
-                                string teacherName = "";
-                                try { teacherName = $"{reader["FirstName"]} {reader["LastName"]}".Trim(); }
-                                catch { teacherName = reader["TeacherName"].ToString(); }
-
-                                if (string.IsNullOrWhiteSpace(teacherName)) teacherName = "คุณครู";
-
-                                // เมื่อล็อกอินผ่าน ให้เปิดหน้า Dashboard ครู (ส่งทั้ง dbPath, username และชื่อครู)
-                                TeacherDashboardWindow dashboard = new TeacherDashboardWindow(_selectedDbPath, username, teacherName);
-                                dashboard.Show();
-                                this.Close();
-                            }
-                            else
-                            {
-                                MessageBox.Show("รหัสประจำตัว หรือ รหัสผ่านไม่ถูกต้องครับ\n(ลองเช็คดูว่าพิมพ์รหัสถูกไหม เช่น '1' หรือ 'T001')", "เข้าสู่ระบบล้มเหลว", MessageBoxButton.OK, MessageBoxImage.Error);
-                            }
+                            matchedDbId = Convert.ToInt64(reader["TeacherId"]);
+                            storedPassword = dbPass;
+                            teacherCode = reader["TeacherCode"]?.ToString() ?? username;
+                            teacherName = $"{reader["FirstName"]} {reader["LastName"]}".Trim();
                         }
                     }
+                }
+
+                if (matchedDbId >= 0)
+                {
+                    // อัปเกรดรหัสผ่าน plain text เก่าให้เป็น PBKDF2 hash อัตโนมัติ
+                    if (!PasswordHasher.IsHashed(storedPassword))
+                    {
+                        using var upgradeCmd = new SqliteCommand("UPDATE Teachers SET Password = @hash WHERE TeacherId = @id", connection);
+                        upgradeCmd.Parameters.AddWithValue("@hash", PasswordHasher.HashPassword(password));
+                        upgradeCmd.Parameters.AddWithValue("@id", matchedDbId);
+                        upgradeCmd.ExecuteNonQuery();
+                    }
+
+                    if (string.IsNullOrWhiteSpace(teacherName))
+                    {
+                        teacherName = "คุณครู";
+                    }
+
+                    LoggedInTeacherCode = teacherCode;
+                    LoggedInTeacherName = teacherName;
+
+                    this.DialogResult = true;
+                    this.Close();
+                }
+                else
+                {
+                    MessageBox.Show("รหัสประจำตัวครู (TeacherCode) หรือ รหัสผ่านไม่ถูกต้องครับ", "เข้าสู่ระบบล้มเหลว", MessageBoxButton.OK, MessageBoxImage.Error);
                 }
             }
             catch (Exception ex)
@@ -97,6 +117,7 @@ namespace StudentTest.Views
 
         private void BtnCancel_Click(object sender, RoutedEventArgs e)
         {
+            this.DialogResult = false;
             this.Close();
         }
     }

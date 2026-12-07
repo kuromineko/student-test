@@ -1,14 +1,13 @@
-﻿using Microsoft.Win32;
-using System;
-using System.IO;
+﻿using System;
+using System.Linq;
 using System.Windows;
 using System.Windows.Media.Imaging;
+using Microsoft.Win32;
 
 namespace StudentTest.Views
 {
     public partial class SuperAdminWindow : Window
     {
-        // ตัวแปรเก็บที่อยู่ไฟล์รูปภาพ
         private string _selectedLogoPath = string.Empty;
 
         public SuperAdminWindow()
@@ -18,23 +17,23 @@ namespace StudentTest.Views
 
         private void BtnBrowseLogo_Click(object sender, RoutedEventArgs e)
         {
-            // เปิดหน้าต่างให้เลือกไฟล์รูปภาพ
-            OpenFileDialog openFileDialog = new OpenFileDialog();
-            openFileDialog.Title = "เลือกโลโก้โรงเรียน";
-            openFileDialog.Filter = "Image Files|*.jpg;*.jpeg;*.png";
+            OpenFileDialog openFileDialog = new OpenFileDialog
+            {
+                Title = "เลือกโลโก้โรงเรียน",
+                Filter = "Image Files|*.jpg;*.jpeg;*.png"
+            };
 
             if (openFileDialog.ShowDialog() == true)
             {
                 _selectedLogoPath = openFileDialog.FileName;
                 TxtLogoPath.Text = _selectedLogoPath;
 
-                // แสดงรูปภาพพรีวิวบนหน้าจอ
                 try
                 {
                     BitmapImage bitmap = new BitmapImage();
                     bitmap.BeginInit();
                     bitmap.UriSource = new Uri(_selectedLogoPath);
-                    bitmap.CacheOption = BitmapCacheOption.OnLoad; // โหลดเข้า RAM เพื่อไม่ให้ล็อคไฟล์
+                    bitmap.CacheOption = BitmapCacheOption.OnLoad;
                     bitmap.EndInit();
 
                     ImgLogoPreview.Source = bitmap;
@@ -48,36 +47,31 @@ namespace StudentTest.Views
 
         private void BtnGenerate_Click(object sender, RoutedEventArgs e)
         {
-            // 1. ตรวจสอบข้อมูลเบื้องต้น
-            if (string.IsNullOrWhiteSpace(TxtSchoolId.Text) || TxtSchoolId.Text.Length != 10)
+            string schoolId = TxtSchoolId.Text.Trim();
+            string schoolName = TxtSchoolName.Text.Trim();
+            string schoolType = CmbSchoolType.Text.Trim();
+            string address = TxtAddress.Text.Trim();
+            string logoPath = _selectedLogoPath;
+            string adminUser = TxtAdminUser.Text.Trim();
+            string adminPass = TxtAdminPass.Text.Trim();
+
+            if (schoolId.Length != 10 || !schoolId.All(char.IsDigit))
             {
-                MessageBox.Show("กรุณากรอกรหัส สพฐ. ให้ครบ 10 หลัก", "แจ้งเตือน", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show("กรุณากรอกรหัส สพฐ. เป็นตัวเลขให้ครบ 10 หลัก", "แจ้งเตือน", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
-            if (string.IsNullOrWhiteSpace(TxtSchoolName.Text))
+            if (string.IsNullOrWhiteSpace(schoolName))
             {
                 MessageBox.Show("กรุณากรอกชื่อโรงเรียน", "แจ้งเตือน", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
-            // 🌟 ตรวจสอบว่าไม่ได้เว้นว่าง Username/Password
-            if (string.IsNullOrWhiteSpace(TxtAdminUser.Text) || string.IsNullOrWhiteSpace(TxtAdminPass.Text))
+            if (string.IsNullOrWhiteSpace(adminUser) || string.IsNullOrWhiteSpace(adminPass))
             {
                 MessageBox.Show("กรุณากำหนด Username และ Password สำหรับผู้ดูแลระบบ", "แจ้งเตือน", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
-
-            // 2. ดึงข้อมูลจาก UI
-            string schoolId = TxtSchoolId.Text;
-            string schoolName = TxtSchoolName.Text;
-            string schoolType = CmbSchoolType.Text;
-            string address = TxtAddress.Text;
-            string logoPath = _selectedLogoPath;
-
-            // 🌟 ดึงข้อมูลบัญชีผู้ใช้
-            string adminUser = TxtAdminUser.Text;
-            string adminPass = TxtAdminPass.Text;
 
             SaveFileDialog saveFileDialog = new SaveFileDialog
             {
@@ -93,7 +87,6 @@ namespace StudentTest.Views
 
             try
             {
-                // 3. สร้างไฟล์ฐานข้อมูล (.STDB) โดยตรง
                 Services.SchoolDatabaseService.CreateSchoolDatabase(
                     saveFileDialog.FileName,
                     schoolId,

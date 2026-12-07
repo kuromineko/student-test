@@ -1,68 +1,163 @@
 ﻿<Window x:Class="StudentTest.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="StudentTest" Height="500" Width="700"
-        WindowStartupLocation="CenterScreen">
+        Title="StudentTest - ระบบบริหารจัดการการสอบและตรวจข้อสอบ OMR"
+        Height="560" Width="780"
+        MinHeight="520" MinWidth="740"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource ObecSurfaceBgBrush}"
+        FontFamily="Tahoma">
 
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
-            <!-- ส่วนหัว (Header) -->
             <RowDefinition Height="*"/>
-            <!-- ส่วนกลาง (ปุ่มเมนู) -->
             <RowDefinition Height="Auto"/>
-            <!-- ส่วนท้าย (Footer) -->
         </Grid.RowDefinitions>
 
-        <!-- ================= แถบด้านบน (Header) ================= -->
-        <Border Grid.Row="0" Background="#1C2833" Padding="15">
-            <StackPanel Orientation="Horizontal">
-                <!-- โลโก้โรงเรียน -->
-                <Border Width="70" Height="70" Background="White" CornerRadius="35" ClipToBounds="True">
-                    <Image x:Name="ImgSchoolLogo" Stretch="UniformToFill"/>
+        <!-- แถบหัวโปรแกรมมาตรฐาน สพฐ. (OBEC Banner + แถบทอง) -->
+        <Border Grid.Row="0" Background="{StaticResource ObecNavyBrush}" BorderBrush="{StaticResource ObecGoldBrush}" BorderThickness="0,0,0,3" Padding="20,16">
+            <DockPanel>
+                <!-- สถานะการเชื่อมต่อ (ขวา) -->
+                <Border x:Name="BadgeConnection" DockPanel.Dock="Right" Background="#344E78" BorderBrush="#5271A3" BorderThickness="1" CornerRadius="3" Padding="10,5" VerticalAlignment="Top">
+                    <StackPanel Orientation="Horizontal">
+                        <Path x:Name="IconConnectionStatus" Width="13" Height="13" Stretch="Uniform" Data="{StaticResource IconDatabase}" Fill="#E2E8F0" Margin="0,0,6,0"/>
+                        <TextBlock x:Name="TxtConnectionBadge" Text="ยังไม่เชื่อมต่อฐานข้อมูล" Foreground="#E2E8F0" FontSize="12" FontWeight="Bold"/>
+                    </StackPanel>
                 </Border>
 
-                <!-- ข้อมูลโรงเรียน (ชื่อ, รหัส, ที่ตั้ง) -->
-                <StackPanel VerticalAlignment="Center" Margin="15,0,0,0">
-                    <TextBlock x:Name="TxtSchoolName" Text="กรุณาเชื่อมต่อฐานข้อมูล (.STDB)" Foreground="White" FontSize="22" FontWeight="Bold"/>
-                    <TextBlock x:Name="TxtSchoolIdDisplay" Text="รหัสสถานศึกษา: -" Foreground="#AAB7B8" FontSize="14" Margin="0,5,0,0"/>
-                    <TextBlock x:Name="TxtSchoolAddress" Text="ที่ตั้ง: -" Foreground="#AAB7B8" FontSize="13" Margin="0,2,0,0" TextWrapping="Wrap" MaxWidth="500"/>
+                <!-- โลโก้และชื่อสถานศึกษา (ซ้าย) -->
+                <StackPanel Orientation="Horizontal">
+                    <Border Width="68" Height="68" Background="White" BorderBrush="{StaticResource ObecGoldBrush}" BorderThickness="2" CornerRadius="34" ClipToBounds="True">
+                        <Grid>
+                            <Path x:Name="IconSchoolFallback" Width="34" Height="34" Stretch="Uniform" Data="{StaticResource IconSchool}" Fill="{StaticResource ObecNavyBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <Image x:Name="ImgSchoolLogo" Stretch="UniformToFill"/>
+                        </Grid>
+                    </Border>
+
+                    <StackPanel VerticalAlignment="Center" Margin="16,0,0,0">
+                        <TextBlock x:Name="TxtSchoolName" Text="กรุณาเลือกไฟล์ฐานข้อมูลสถานศึกษา (.STDB)" Foreground="White" FontSize="19" FontWeight="Bold"/>
+                        <TextBlock x:Name="TxtSchoolIdDisplay" Text="รหัสสถานศึกษา สพฐ. : -" Foreground="#CBD7EA" FontSize="13" Margin="0,4,0,0"/>
+                        <TextBlock x:Name="TxtSchoolAddress" Text="ที่ตั้ง : -" Foreground="#B8C7E0" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap" MaxWidth="460"/>
+                    </StackPanel>
                 </StackPanel>
-            </StackPanel>
+            </DockPanel>
         </Border>
-        
-        <!-- ================= ส่วนกลาง (เมนูหลัก) ================= -->
-        <StackPanel Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" Width="300">
-            <!-- ปุ่มเชื่อมต่อฐานข้อมูล -->
-            <Button x:Name="BtnConnectDB" Content="🔗 เชื่อมต่อฐานข้อมูลสถานศึกษา (.STDB)" Height="45" Background="#2E86C1" Foreground="White" FontWeight="Bold" FontSize="14" Margin="0,0,0,30" Click="BtnConnectDB_Click"/>
 
-            <TextBlock Text="เข้าสู่ระบบปฏิบัติการ" FontSize="16" FontWeight="Bold" TextAlignment="Center" Margin="0,0,0,10" Foreground="#555"/>
+        <!-- พื้นที่ควบคุมหลักแบบ BookMark 2551 (แบ่ง 2 หมวดชัดเจน) -->
+        <StackPanel Grid.Row="1" Margin="24,20" VerticalAlignment="Center">
 
-            <!-- ปิดการใช้งานไว้ก่อน จนกว่าจะเชื่อม Database สำเร็จ -->
-            <Button x:Name="BtnSchoolAdmin" Content="เข้าสู่ระบบ ฝ่ายวิชาการ" Height="40" Margin="0,0,0,10" IsEnabled="False" Click="BtnSchoolAdmin_Click"/>
-            <Button x:Name="BtnTeacher" Content="เข้าสู่ระบบ คุณครูผู้สอน" Height="40" Margin="0,0,0,20" IsEnabled="True" Click="BtnTeacher_Click"/>
+            <!-- ส่วนที่ 1: เชื่อมต่อ / สร้างฐานข้อมูล (สไตล์แถบ Path ของ BookMark) -->
+            <Border Style="{StaticResource ObecCardBorder}" Margin="0,0,0,18">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <Border Grid.Row="0" Background="{StaticResource ObecPanelHeaderBgBrush}" BorderBrush="{StaticResource ObecBorderBrush}" BorderThickness="0,0,0,1" Padding="14,8">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Width="15" Height="15" Stretch="Uniform" Data="{StaticResource IconDatabase}" Fill="{StaticResource ObecNavyBrush}" Margin="0,0,8,0"/>
+                            <TextBlock Text="ส่วนที่ 1 : ฐานข้อมูลสถานศึกษา (.STDB)" FontWeight="Bold" FontSize="13.5" Foreground="{StaticResource ObecNavyBrush}"/>
+                        </StackPanel>
+                    </Border>
 
-            <!-- ปุ่มสร้างฐานข้อมูลสถานศึกษา -->
-            <Button x:Name="BtnSuperAdmin" Content="🛠️ สร้างฐานข้อมูลสถานศึกษาใหม่" Height="40" Background="#34495E" Foreground="White" Click="BtnSuperAdmin_Click"/>
+                    <Grid Grid.Row="1" Margin="14,14">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <TextBlock Grid.Row="0" Grid.ColumnSpan="2" Text="ที่อยู่ไฟล์ฐานข้อมูลที่เชื่อมต่ออยู่:" FontSize="12" FontWeight="Bold" Foreground="{StaticResource ObecTextMutedBrush}" Margin="0,0,0,5"/>
+                        <TextBox x:Name="TxtDbPathDisplay" Grid.Row="1" Grid.Column="0" Style="{StaticResource ObecTextBox}" IsReadOnly="True" Background="#F4F7FA" Text="ยังไม่ได้เลือกไฟล์ฐานข้อมูล (.STDB)" Foreground="{StaticResource ObecTextMutedBrush}" Margin="0,0,10,0"/>
+
+                        <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal">
+                            <Button x:Name="BtnConnectDB" Style="{StaticResource ObecPrimaryButton}" Margin="0,0,8,0" Click="BtnConnectDB_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource SvgIcon16}" Data="{StaticResource IconFolder}"/>
+                                    <TextBlock Text="เลือกไฟล์ (.STDB)" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+
+                            <Button x:Name="BtnSuperAdmin" Style="{StaticResource ObecSecondaryButton}" Click="BtnSuperAdmin_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource SvgIcon16}" Data="{StaticResource IconDatabasePlus}"/>
+                                    <TextBlock Text="สร้างฐานข้อมูลใหม่" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <!-- ส่วนที่ 2: เข้าสู่ระบบปฏิบัติการ -->
+            <Border Style="{StaticResource ObecCardBorder}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <Border Grid.Row="0" Background="{StaticResource ObecPanelHeaderBgBrush}" BorderBrush="{StaticResource ObecBorderBrush}" BorderThickness="0,0,0,1" Padding="14,8">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Width="15" Height="15" Stretch="Uniform" Data="{StaticResource IconLogin}" Fill="{StaticResource ObecNavyBrush}" Margin="0,0,8,0"/>
+                            <TextBlock Text="ส่วนที่ 2 : เลือกเข้าสู่ระบบปฏิบัติการ" FontWeight="Bold" FontSize="13.5" Foreground="{StaticResource ObecNavyBrush}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Grid Grid.Row="1" Margin="14,16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="16"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <!-- ปุ่มเข้าสู่ระบบฝ่ายวิชาการ -->
+                        <Button x:Name="BtnSchoolAdmin" Grid.Column="0" Style="{StaticResource ObecPrimaryButton}" Height="115" IsEnabled="False" HorizontalContentAlignment="Stretch" Padding="16,12" Click="BtnSchoolAdmin_Click">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Width="50" Height="50" Background="#1A3E73" CornerRadius="4" Margin="0,0,14,0" VerticalAlignment="Center">
+                                    <Path Width="26" Height="26" Stretch="Uniform" Data="{StaticResource IconAdmin}" Fill="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="1. ระบบฝ่ายวิชาการ / ทะเบียนวัดผล" FontSize="14.5" FontWeight="Bold" Foreground="White" TextWrapping="Wrap"/>
+                                    <TextBlock Text="จัดการรายวิชา ครู นักเรียน โครงการสอบ ส่งออกไฟล์รายครู และสรุปคะแนน Excel" FontSize="11.5" FontWeight="Normal" Foreground="#D8E5F8" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+
+                        <!-- ปุ่มเข้าสู่ระบบครูผู้สอน -->
+                        <Button x:Name="BtnTeacher" Grid.Column="2" Style="{StaticResource ObecSuccessButton}" Height="115" IsEnabled="True" HorizontalContentAlignment="Stretch" Padding="16,12" Click="BtnTeacher_Click">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Width="50" Height="50" Background="#155D36" CornerRadius="4" Margin="0,0,14,0" VerticalAlignment="Center">
+                                    <Path Width="26" Height="26" Stretch="Uniform" Data="{StaticResource IconTeacher}" Fill="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="2. ระบบครูผู้สอน / ประจำวิชา" FontSize="14.5" FontWeight="Bold" Foreground="White" TextWrapping="Wrap"/>
+                                    <TextBlock Text="เปิดไฟล์ .STDB ประจำตัวครู จัดการคลังข้อสอบ พิมพ์ชุดข้อสอบ/กระดาษคำตอบ และตรวจ OMR" FontSize="11.5" FontWeight="Normal" Foreground="#D7F3E3" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+                    </Grid>
+                </Grid>
+            </Border>
         </StackPanel>
 
-        <!-- ================= แถบด้านล่าง (Footer) ================= -->
-        <Border Grid.Row="2" Background="#D4AC0D" Padding="10,5">
-            <Grid>
-                <!-- แบ่งพื้นที่เป็น 2 ส่วน -->
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-
-                <!-- ชื่อโปรแกรม (ชิดซ้าย) -->
-                <TextBlock Grid.Column="0" Text="StudentTest V.0.0.1 BETA © 2026" 
-                           Foreground="Black" FontSize="14" FontWeight="Bold" HorizontalAlignment="Left" VerticalAlignment="Center"/>
-
-                <!-- ชื่อผู้พัฒนา (ชิดขวา) -->
-                <TextBlock Grid.Column="1" Text="Developer By SIBSIB" 
-                           Foreground="Black" FontSize="14" FontWeight="Bold" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-            </Grid>
+        <!-- แถบสถานะด้านล่างมาตรฐานโปรแกรม สพฐ. -->
+        <Border Grid.Row="2" Background="#DCE4EE" BorderBrush="{StaticResource ObecBorderBrush}" BorderThickness="0,1,0,0" Padding="14,6">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Right" Text="Developer by SIBSIB | MIT Open Source" Foreground="{StaticResource ObecTextMutedBrush}" FontSize="12" FontWeight="Bold"/>
+                <TextBlock Text="StudentTest V.1.0 (Open Source) - ระบบบริหารจัดการการสอบมาตรฐานสถานศึกษา" Foreground="{StaticResource ObecNavyBrush}" FontSize="12" FontWeight="Bold"/>
+            </DockPanel>
         </Border>
     </Grid>
 </Window>

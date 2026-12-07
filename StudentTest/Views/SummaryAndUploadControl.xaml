@@ -1,42 +1,71 @@
 ﻿<UserControl x:Class="StudentTest.Views.SummaryAndUploadControl"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             Background="Transparent">
+             Background="Transparent"
+             FontFamily="Tahoma">
 
-    <Grid Margin="20">
+    <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <!-- หัวเรื่อง -->
-        <TextBlock Text="📊 สรุปผลการสอบและส่งออกข้อมูล" FontSize="24" FontWeight="Bold" Foreground="#2C3E50" Margin="0,0,0,20"/>
+        <!-- แถบควบคุมโครงการสอบและปุ่มนำเข้า/ส่งออก -->
+        <Border Grid.Row="0" Style="{StaticResource ObecCardBorder}" Margin="0,0,0,14">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <Border Grid.Row="0" Background="{StaticResource ObecPanelHeaderBgBrush}" BorderBrush="{StaticResource ObecBorderBrush}" BorderThickness="0,0,0,1" Padding="12,8">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Width="15" Height="15" Stretch="Uniform" Data="{StaticResource IconChart}" Fill="{StaticResource ObecNavyBrush}" Margin="0,0,8,0"/>
+                        <TextBlock Text="รับไฟล์ผลสอบกลับจากครูผู้สอน (.STDB) และส่งออกสรุปคะแนน Excel" FontWeight="Bold" FontSize="13.5" Foreground="{StaticResource ObecNavyBrush}"/>
+                    </StackPanel>
+                </Border>
 
-        <!-- แถบเครื่องมือด้านบน -->
-        <Border Grid.Row="1" Background="White" CornerRadius="8" Padding="15" Margin="0,0,0,15">
-            <Border.Effect>
-                <DropShadowEffect Color="Gray" BlurRadius="5" Opacity="0.2" ShadowDepth="2"/>
-            </Border.Effect>
-            <WrapPanel VerticalAlignment="Center">
-                <TextBlock Text="เลือกโครงการสอบ: " VerticalAlignment="Center" FontWeight="Bold" Foreground="#34495E" Margin="0,0,10,0"/>
-                <ComboBox x:Name="CmbProjects" Width="250" Height="30" SelectionChanged="CmbProjects_SelectionChanged"/>
+                <WrapPanel Grid.Row="1" Margin="14,12" VerticalAlignment="Center">
+                    <TextBlock Text="เลือกโครงการสอบ :" VerticalAlignment="Center" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource ObecTextPrimaryBrush}" Margin="0,0,10,4"/>
+                    <ComboBox x:Name="CmbProjects" Style="{StaticResource ObecComboBox}" Width="270" Margin="0,0,18,4" SelectionChanged="CmbProjects_SelectionChanged"/>
 
-                <Button x:Name="BtnImportTeacherResult" Content="📥 นำเข้าผลสอบจากครู" Width="150" Height="30" Margin="30,0,0,0" Background="#27AE60" Foreground="White" FontWeight="Bold" BorderThickness="0" Click="BtnImportTeacherResult_Click"/>
-                <Button x:Name="BtnExportExcel" Content="📤 ส่งออกผลสอบ (Excel)" Width="160" Height="30" Margin="10,0,0,0" Background="#2980B9" Foreground="White" FontWeight="Bold" BorderThickness="0" Click="BtnExportExcel_Click"/>
-            </WrapPanel>
+                    <Button x:Name="BtnImportTeacherResult" Style="{StaticResource ObecSuccessButton}" Margin="0,0,10,4" Click="BtnImportTeacherResult_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconUpload}"/>
+                            <TextBlock Text="นำเข้าผลสอบจากไฟล์ครู (.STDB)" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+
+                    <Button x:Name="BtnExportExcel" Style="{StaticResource ObecPrimaryButton}" Margin="0,0,0,4" Click="BtnExportExcel_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconDownload}"/>
+                            <TextBlock Text="ส่งออกผลสอบทั้งหมด (Excel)" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                </WrapPanel>
+            </Grid>
         </Border>
 
         <!-- ตารางแสดงสถานะการส่งผลสอบ -->
-        <DataGrid x:Name="DgSubjectStatus" Grid.Row="2" AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True" Background="White" RowHeight="35" ColumnHeaderHeight="35">
-            <DataGrid.Columns>
-                <DataGridTextColumn Header="รหัสวิชา" Binding="{Binding SubjectCode}" Width="100"/>
-                <DataGridTextColumn Header="ชื่อวิชา" Binding="{Binding SubjectName}" Width="*"/>
-                <DataGridTextColumn Header="ชั้น" Binding="{Binding ClassLevel}" Width="60"/>
-                <DataGridTextColumn Header="ครูผู้สอน" Binding="{Binding TeacherName}" Width="150"/>
-                <DataGridTextColumn Header="สถานะ" Binding="{Binding Status}" Width="150"/>
-            </DataGrid.Columns>
-        </DataGrid>
+        <Border Grid.Row="1" Style="{StaticResource ObecCardBorder}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <Border Grid.Row="0" Background="{StaticResource ObecPanelHeaderBgBrush}" BorderBrush="{StaticResource ObecBorderBrush}" BorderThickness="0,0,0,1" Padding="12,8">
+                    <TextBlock Text="สถานะการส่งผลสอบรายวิชาในโครงการ" FontWeight="Bold" FontSize="13.5" Foreground="{StaticResource ObecNavyBrush}"/>
+                </Border>
 
+                <DataGrid x:Name="DgSubjectStatus" Grid.Row="1" Style="{StaticResource ObecDataGrid}" BorderThickness="0">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="รหัสวิชา" Binding="{Binding SubjectCode}" Width="110"/>
+                        <DataGridTextColumn Header="ชื่อวิชา" Binding="{Binding SubjectName}" Width="*"/>
+                        <DataGridTextColumn Header="ระดับชั้น" Binding="{Binding ClassLevel}" Width="90"/>
+                        <DataGridTextColumn Header="ครูผู้สอน" Binding="{Binding TeacherName}" Width="180"/>
+                        <DataGridTextColumn Header="สถานะการส่งผลสอบ" Binding="{Binding Status}" Width="190"/>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Grid>
+        </Border>
     </Grid>
 </UserControl>

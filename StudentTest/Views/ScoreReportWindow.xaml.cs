@@ -1,83 +1,116 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Media;
-using System.Windows.Controls;
+using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using Microsoft.Data.Sqlite;
-using System.Windows.Media.Imaging;
-using System.IO;
 
 namespace StudentTest.Views
 {
     public partial class ScoreReportWindow : Window
     {
-        private List<StudentScoreModel> _students;
-        private TeacherSubjectModel _subject;
-        private string _dbPath;
-        private ImageSource _schoolLogo = null; // เก็บภาพโลโก้
+        private readonly List<StudentScoreModel> _students;
+        private readonly TeacherSubjectModel _subject;
+        private readonly string _dbPath;
+        private ImageSource? _schoolLogo;
 
-        public ScoreReportWindow(List<StudentScoreModel> students, TeacherSubjectModel subject, string dbPath)
+        public ScoreReportWindow(
+            List<StudentScoreModel> students,
+            TeacherSubjectModel subject,
+            string dbPath,
+            string? schoolName = null,
+            ImageSource? schoolLogo = null,
+            string? teacherName = null)
         {
             InitializeComponent();
             _students = students;
             _subject = subject;
             _dbPath = dbPath;
+            _schoolLogo = schoolLogo;
 
-            LoadSchoolData(); // 🌟 วิ่งไปดึงข้อมูลและ Logo จากฐานข้อมูล
+            if (!string.IsNullOrWhiteSpace(schoolName))
+            {
+                TxtSchoolName.Text = schoolName;
+            }
+            if (!string.IsNullOrWhiteSpace(teacherName))
+            {
+                TxtTeacherName.Text = teacherName;
+            }
+
+            LoadSchoolData();
             GeneratePreview();
         }
 
-        // ===================================
-        // 🌟 ดึงข้อมูลโรงเรียนและ Logo ด้วยโค้ดของคุณครู
-        // ===================================
         private void LoadSchoolData()
         {
             try
             {
-                using (var connection = new SqliteConnection($"Data Source={_dbPath}"))
+                using var connection = new SqliteConnection($"Data Source={_dbPath}");
+                connection.Open();
+
+                // โหลดข้อมูลโรงเรียนและโลโก้จากตาราง MasterSchoolInfo
+                using (var cmd = new SqliteCommand("SELECT SchoolName, SchoolLogo FROM MasterSchoolInfo LIMIT 1", connection))
+                using (var reader = cmd.ExecuteReader())
                 {
-                    connection.Open();
-                    // 🛑 เปลี่ยนชื่อตารางเป็นชื่อที่คุณเก็บข้อมูลโรงเรียนไว้ (เช่น SchoolProfile, Settings, ฯลฯ)
-                    string query = "SELECT * FROM SchoolProfile LIMIT 1";
-
-                    using (var cmd = new SqliteCommand(query, connection))
+                    if (reader.Read())
                     {
-                        using (var reader = cmd.ExecuteReader())
+                        if (string.IsNullOrWhiteSpace(TxtSchoolName.Text) && reader["SchoolName"] != DBNull.Value)
                         {
-                            if (reader.Read())
+                            TxtSchoolName.Text = reader["SchoolName"]?.ToString() ?? string.Empty;
+                        }
+
+                        if (_schoolLogo == null && reader["SchoolLogo"] != DBNull.Value)
+                        {
+                            byte[] imageBytes = (byte[])reader["SchoolLogo"];
+                            if (imageBytes.Length > 0)
                             {
-                                // 1. โหลดชื่อโรงเรียน
-                                try { if (reader["SchoolName"] != DBNull.Value) TxtSchoolName.Text = reader["SchoolName"].ToString(); } catch { }
-
-                                // 2. โหลดชื่อครูผู้สอน
-                                try { if (reader["TeacherName"] != DBNull.Value) TxtTeacherName.Text = reader["TeacherName"].ToString(); } catch { }
-
-                                // 3. โหลดโลโก้ (ใช้โค้ดที่คุณครูให้มาเป๊ะๆ)
-                                try
-                                {
-                                    if (reader["SchoolLogo"] != DBNull.Value)
-                                    {
-                                        byte[] imageBytes = (byte[])reader["SchoolLogo"];
-                                        if (imageBytes.Length > 0)
-                                        {
-                                            using (var ms = new MemoryStream(imageBytes))
-                                            {
-                                                var bitmap = new BitmapImage();
-                                                bitmap.BeginInit();
-                                                bitmap.CacheOption = BitmapCacheOption.OnLoad;
-                                                bitmap.StreamSource = ms;
-                                                bitmap.EndInit();
-
-                                                _schoolLogo = bitmap; // เก็บไว้ใช้แสดงในหน้ากระดาษ
-                                            }
-                                        }
-                                    }
-                                }
-                                catch { }
+                                using var ms = new MemoryStream(imageBytes);
+                                var bitmap = new BitmapImage();
+                                bitmap.BeginInit();
+                                bitmap.CacheOption = BitmapCacheOption.OnLoad;
+                                bitmap.StreamSource = ms;
+                                bitmap.EndInit();
+                                bitmap.Freeze();
+                                _schoolLogo = bitmap;
                             }
                         }
+                    }
+                }
+
+                // โหลดชื่อโครงการสอบและภาคเรียนจาก ExamProjects
+                string projectQuery = _subject.ProjectId > 0
+                    ? "SELECT ProjectName, Semester, AcademicYear FROM ExamProjects WHERE ProjectId = @pid LIMIT 1"
+                    : "SELECT ProjectName, Semester, AcademicYear FROM ExamProjects ORDER BY ProjectId DESC LIMIT 1";
+                using (var projCmd = new SqliteCommand(projectQuery, connection))
+                {
+                    if (_subject.ProjectId > 0) projCmd.Parameters.AddWithValue("@pid", _subject.ProjectId);
+                    using var projReader = projCmd.ExecuteReader();
+                    if (projReader.Read())
+                    {
+                        string projName = projReader["ProjectName"]?.ToString() ?? string.Empty;
+                        string semester = projReader["Semester"]?.ToString() ?? string.Empty;
+                        string year = projReader["AcademicYear"]?.ToString() ?? string.Empty;
+                        if (!string.IsNullOrWhiteSpace(projName))
+                        {
+                            TxtExamName.Text = $"รายงานสรุปผลคะแนน {projName} ภาคเรียนที่ {semester}/{year}";
+                        }
+                    }
+                }
+
+                // ถ้ายังไม่มีชื่อครู ให้ดึงจาก ExamSubjects ของวิชานี้
+                if (string.IsNullOrWhiteSpace(TxtTeacherName.Text))
+                {
+                    using var teacherCmd = new SqliteCommand("SELECT TeacherName FROM ExamSubjects WHERE SubjectCode = @code LIMIT 1", connection);
+                    teacherCmd.Parameters.AddWithValue("@code", _subject.SubjectCode);
+                    object? teacherObj = teacherCmd.ExecuteScalar();
+                    if (teacherObj != null && teacherObj != DBNull.Value)
+                    {
+                        TxtTeacherName.Text = teacherObj.ToString() ?? string.Empty;
                     }
                 }
             }
@@ -94,24 +127,26 @@ namespace StudentTest.Views
             FixedDocument masterFixedDoc = new FixedDocument();
             masterFixedDoc.DocumentPaginator.PageSize = new Size(794, 1123);
 
-            FlowDocument setDoc = new FlowDocument();
-            setDoc.PagePadding = new Thickness(50, 50, 50, 60);
-            setDoc.PageWidth = 794;
-            setDoc.PageHeight = 1123;
-            setDoc.ColumnWidth = 794;
-            setDoc.FontFamily = new FontFamily("Tahoma");
-            setDoc.FontSize = 14;
-            setDoc.Background = Brushes.White;
+            FlowDocument setDoc = new FlowDocument
+            {
+                PagePadding = new Thickness(50, 50, 50, 60),
+                PageWidth = 794,
+                PageHeight = 1123,
+                ColumnWidth = 794,
+                FontFamily = new FontFamily("Tahoma"),
+                FontSize = 14,
+                Background = Brushes.White
+            };
 
-            // ===================================
-            // 1. ส่วนหัวกระดาษ (จัดวางโลโก้และข้อความกึ่งกลาง สะอาดตา)
-            // ===================================
+            // 1. ส่วนหัวกระดาษ
             if (_schoolLogo != null)
             {
                 Image logoImg = new Image { Source = _schoolLogo, Width = 80, Height = 80, Stretch = Stretch.Uniform };
-                Paragraph logoPara = new Paragraph(new InlineUIContainer(logoImg));
-                logoPara.TextAlignment = TextAlignment.Center;
-                logoPara.Margin = new Thickness(0, 0, 0, 10);
+                Paragraph logoPara = new Paragraph(new InlineUIContainer(logoImg))
+                {
+                    TextAlignment = TextAlignment.Center,
+                    Margin = new Thickness(0, 0, 0, 10)
+                };
                 setDoc.Blocks.Add(logoPara);
             }
             else
@@ -126,22 +161,24 @@ namespace StudentTest.Views
                 setDoc.Blocks.Add(logoPara);
             }
 
-            Paragraph headerPara = new Paragraph();
-            headerPara.TextAlignment = TextAlignment.Center;
-            headerPara.LineHeight = 25;
+            Paragraph headerPara = new Paragraph
+            {
+                TextAlignment = TextAlignment.Center,
+                LineHeight = 25,
+                Margin = new Thickness(0, 0, 0, 20)
+            };
             headerPara.Inlines.Add(new Run($"{TxtSchoolName.Text}\n") { FontSize = 18, FontWeight = FontWeights.Bold });
             headerPara.Inlines.Add(new Run($"{TxtExamName.Text}\n") { FontSize = 16, FontWeight = FontWeights.Bold });
-            headerPara.Inlines.Add(new Run($"รายวิชา: {_subject.SubjectName} ({_subject.SubjectCode})    ระดับชั้น: {_subject.ClassLevel}") { FontSize = 14 });
-            headerPara.Margin = new Thickness(0, 0, 0, 20);
+            headerPara.Inlines.Add(new Run($"รายวิชา: {_subject.SubjectName} ({_subject.SubjectCode})    ระดับชั้น: {_subject.ClassLevel}    คะแนนเต็ม: {_subject.TotalQuestions}") { FontSize = 14 });
             setDoc.Blocks.Add(headerPara);
 
-            // ===================================
-            // 2. ตารางคะแนน (มาตรฐาน สพฐ.)
-            // ===================================
-            Table table = new Table();
-            table.CellSpacing = 0;
-            table.BorderBrush = Brushes.Black;
-            table.BorderThickness = new Thickness(1, 1, 0, 0);
+            // 2. ตารางคะแนน
+            Table table = new Table
+            {
+                CellSpacing = 0,
+                BorderBrush = Brushes.Black,
+                BorderThickness = new Thickness(1, 1, 0, 0)
+            };
 
             table.Columns.Add(new TableColumn { Width = new GridLength(60) });
             table.Columns.Add(new TableColumn { Width = new GridLength(120) });
@@ -179,7 +216,6 @@ namespace StudentTest.Views
                     scoreCell.Foreground = Brushes.Gray;
                 }
                 row.Cells.Add(scoreCell);
-
                 row.Cells.Add(CreateCell(s.IsGraded ? "" : "ขาดสอบ", false, TextAlignment.Center));
 
                 dataGroup.Rows.Add(row);
@@ -188,23 +224,31 @@ namespace StudentTest.Views
             table.RowGroups.Add(dataGroup);
             setDoc.Blocks.Add(table);
 
-            // ===================================
+            // 2.5 สถิติสรุปผลการสอบ
+            var gradedList = _students.Where(s => s.IsGraded).ToList();
+            string statsLine = gradedList.Count > 0
+                ? $"สรุปผล: นักเรียนทั้งหมด {_students.Count} คน | เข้าสอบ {gradedList.Count} คน | ขาดสอบ {_students.Count - gradedList.Count} คน | สูงสุด {gradedList.Max(s => s.Score):0.##} | ต่ำสุด {gradedList.Min(s => s.Score):0.##} | เฉลี่ย {gradedList.Average(s => s.Score):0.00}"
+                : $"สรุปผล: นักเรียนทั้งหมด {_students.Count} คน | ยังไม่มีผลคะแนนที่บันทึก";
+
+            setDoc.Blocks.Add(new Paragraph(new Run(statsLine))
+            {
+                FontSize = 12.5,
+                FontWeight = FontWeights.Bold,
+                Margin = new Thickness(0, 14, 0, 0)
+            });
+
             // 3. ส่วนท้ายกระดาษ (ลายเซ็นครูผู้สอน)
-            // ===================================
-            Table signTable = new Table();
-            signTable.Margin = new Thickness(0, 40, 0, 0);
+            Table signTable = new Table { Margin = new Thickness(0, 35, 0, 0) };
             signTable.Columns.Add(new TableColumn { Width = new GridLength(1, GridUnitType.Star) });
             signTable.Columns.Add(new TableColumn { Width = new GridLength(300) });
 
             TableRow signRow = new TableRow();
             signRow.Cells.Add(new TableCell());
 
-            Paragraph signText = new Paragraph();
-            signText.TextAlignment = TextAlignment.Center;
-            signText.LineHeight = 25;
+            Paragraph signText = new Paragraph { TextAlignment = TextAlignment.Center, LineHeight = 25 };
             signText.Inlines.Add(new Run("ลงชื่อ........................................................................\n"));
 
-            string tName = string.IsNullOrWhiteSpace(TxtTeacherName.Text) ? ".................................................." : TxtTeacherName.Text;
+            string tName = string.IsNullOrWhiteSpace(TxtTeacherName.Text) ? ".................................................." : TxtTeacherName.Text.Trim();
             signText.Inlines.Add(new Run($"( {tName} )\n"));
             signText.Inlines.Add(new Run("ครูผู้สอน / ผู้ประเมิน"));
 
@@ -212,10 +256,8 @@ namespace StudentTest.Views
             TableRowGroup signGroup = new TableRowGroup();
             signGroup.Rows.Add(signRow);
             signTable.RowGroups.Add(signGroup);
-
             setDoc.Blocks.Add(signTable);
 
-            // =======================================================
             IDocumentPaginatorSource idpSource = setDoc;
             DocumentPaginator paginator = idpSource.DocumentPaginator;
             paginator.PageSize = new Size(794, 1123);
@@ -224,19 +266,18 @@ namespace StudentTest.Views
             for (int pageIdx = 0; pageIdx < paginator.PageCount; pageIdx++)
             {
                 DocumentPage docPage = paginator.GetPage(pageIdx);
-                FixedPage fixedPage = new FixedPage();
-                fixedPage.Width = 794;
-                fixedPage.Height = 1123;
-                fixedPage.Background = Brushes.White;
+                FixedPage fixedPage = new FixedPage { Width = 794, Height = 1123, Background = Brushes.White };
 
-                Rectangle pageContentRect = new Rectangle();
-                pageContentRect.Width = 794;
-                pageContentRect.Height = 1123;
-                pageContentRect.Fill = new VisualBrush(docPage.Visual)
+                Rectangle pageContentRect = new Rectangle
                 {
-                    Stretch = Stretch.None,
-                    AlignmentX = AlignmentX.Left,
-                    AlignmentY = AlignmentY.Top
+                    Width = 794,
+                    Height = 1123,
+                    Fill = new VisualBrush(docPage.Visual)
+                    {
+                        Stretch = Stretch.None,
+                        AlignmentX = AlignmentX.Left,
+                        AlignmentY = AlignmentY.Top
+                    }
                 };
                 fixedPage.Children.Add(pageContentRect);
 
@@ -248,7 +289,7 @@ namespace StudentTest.Views
             DocViewer.Document = masterFixedDoc;
         }
 
-        private TableCell CreateCell(string text, bool isHeader, TextAlignment alignment)
+        private static TableCell CreateCell(string text, bool isHeader, TextAlignment alignment)
         {
             return new TableCell(new Paragraph(new Run(text))
             {
