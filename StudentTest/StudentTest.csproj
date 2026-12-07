@@ -10,12 +10,19 @@
     <Platforms>AnyCPU;x64</Platforms>
     <ApplicationIcon>Resources\AppIcon.ico</ApplicationIcon>
     <Product>StudentTest</Product>
-    <Version>1.0.0</Version>
-    <AssemblyVersion>1.0.0.0</AssemblyVersion>
-    <FileVersion>1.0.0.0</FileVersion>
+    <Version>1.0.1</Version>
+    <AssemblyVersion>1.0.1.0</AssemblyVersion>
+    <FileVersion>1.0.1.0</FileVersion>
     <Authors>kuromineko_dev</Authors>
     <Company>kuromineko_dev</Company>
     <Copyright>Copyright (c) 2026 kuromineko_dev</Copyright>
+    <!-- Strip unnecessary foreign satellite resource folders (cs, de, es, fr, ja, ko, zh, etc.) -->
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
   </PropertyGroup>
 
   <ItemGroup>
@@ -32,5 +39,33 @@
     <PackageReference Include="QRCoder" Version="1.8.0" />
     <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3" Version="3.53.3" />
   </ItemGroup>
+
+  <!-- Organize third-party .dll files and native runtimes into a clean "lib" folder on standard builds -->
+  <Target Name="OrganizeBuildLibrariesIntoLib" AfterTargets="Build" Condition="'$(PublishSingleFile)' != 'true'">
+    <ItemGroup>
+      <_LibManagedDlls Include="$(TargetDir)*.dll" Exclude="$(TargetDir)$(AssemblyName).dll" />
+      <_LibManagedPdbs Include="$(TargetDir)*.pdb" Exclude="$(TargetDir)$(AssemblyName).pdb" />
+      <_LibManagedXmls Include="$(TargetDir)*.xml" />
+      <_LibRuntimes Include="$(TargetDir)runtimes\**\*.*" />
+    </ItemGroup>
+    <MakeDir Directories="$(TargetDir)lib" Condition="'@(_LibManagedDlls)' != '' or '@(_LibRuntimes)' != ''" />
+    <Move SourceFiles="@(_LibManagedDlls)" DestinationFolder="$(TargetDir)lib" OverwriteReadOnlyFiles="true" Condition="'@(_LibManagedDlls)' != ''" />
+    <Move SourceFiles="@(_LibManagedPdbs)" DestinationFolder="$(TargetDir)lib" OverwriteReadOnlyFiles="true" Condition="'@(_LibManagedPdbs)' != ''" />
+    <Delete Files="@(_LibManagedXmls)" Condition="'@(_LibManagedXmls)' != ''" />
+    <Move SourceFiles="@(_LibRuntimes)" DestinationFiles="@(_LibRuntimes->'$(TargetDir)lib\runtimes\%(RecursiveDir)%(Filename)%(Extension)')" OverwriteReadOnlyFiles="true" Condition="'@(_LibRuntimes)' != ''" />
+    <RemoveDir Directories="$(TargetDir)runtimes" Condition="Exists('$(TargetDir)runtimes')" />
+  </Target>
+
+  <!-- Same clean "lib" folder organization for non-single-file Publish -->
+  <Target Name="OrganizePublishLibrariesIntoLib" AfterTargets="Publish" Condition="'$(PublishSingleFile)' != 'true'">
+    <ItemGroup>
+      <_PubLibDlls Include="$(PublishDir)*.dll" Exclude="$(PublishDir)$(AssemblyName).dll;$(PublishDir)hostfxr.dll;$(PublishDir)hostpolicy.dll;$(PublishDir)coreclr.dll;$(PublishDir)clrjit.dll;$(PublishDir)System.*.dll;$(PublishDir)Microsoft.CSharp.dll;$(PublishDir)Microsoft.VisualBasic*.dll;$(PublishDir)Microsoft.Win32.*.dll;$(PublishDir)Presentation*.dll;$(PublishDir)WindowsBase.dll;$(PublishDir)ReachFramework.dll;$(PublishDir)UIAutomation*.dll;$(PublishDir)DirectWriteForwarder.dll;$(PublishDir)wpfgfx_cor3.dll;$(PublishDir)D3DCompiler_47_cor3.dll;$(PublishDir)PenImc_cor3.dll;$(PublishDir)vcruntime140*.dll;$(PublishDir)msvcp140*.dll;$(PublishDir)mscorlib.dll;$(PublishDir)netstandard.dll;$(PublishDir)WindowsFormsIntegration.dll" />
+      <_PubLibRuntimes Include="$(PublishDir)runtimes\**\*.*" />
+    </ItemGroup>
+    <MakeDir Directories="$(PublishDir)lib" Condition="'@(_PubLibDlls)' != '' or '@(_PubLibRuntimes)' != ''" />
+    <Move SourceFiles="@(_PubLibDlls)" DestinationFolder="$(PublishDir)lib" OverwriteReadOnlyFiles="true" Condition="'@(_PubLibDlls)' != ''" />
+    <Move SourceFiles="@(_PubLibRuntimes)" DestinationFiles="@(_PubLibRuntimes->'$(PublishDir)lib\runtimes\%(RecursiveDir)%(Filename)%(Extension)')" OverwriteReadOnlyFiles="true" Condition="'@(_PubLibRuntimes)' != ''" />
+    <RemoveDir Directories="$(PublishDir)runtimes" Condition="Exists('$(PublishDir)runtimes')" />
+  </Target>
 
 </Project>

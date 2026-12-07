@@ -41,26 +41,46 @@ jobs:
         shell: pwsh
         run: dotnet restore StudentTest/StudentTest.csproj -r win-x64
 
-      - name: Publish Windows x64 (Standalone Self-Contained)
+      - name: Publish Windows x64 (Standalone Single-File — Zero Loose DLLs)
         shell: pwsh
         run: |
-          dotnet publish StudentTest/StudentTest.csproj -c Release -p:Platform=x64 -r win-x64 --self-contained true -o dist/standalone
+          dotnet publish StudentTest/StudentTest.csproj -c Release -p:Platform=x64 -r win-x64 `
+            --self-contained true `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true `
+            -p:DebugType=none `
+            -p:DebugSymbols=false `
+            -o dist/standalone
           Copy-Item README.md, LICENSE dist/standalone/
 
-      - name: Publish Windows x64 (Framework-Dependent)
+      - name: Publish Windows x64 (Framework-Dependent Single-File)
         shell: pwsh
         run: |
-          dotnet publish StudentTest/StudentTest.csproj -c Release -p:Platform=x64 -r win-x64 --self-contained false -o dist/framework-dependent
+          dotnet publish StudentTest/StudentTest.csproj -c Release -p:Platform=x64 -r win-x64 `
+            --self-contained false `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true `
+            -p:DebugType=none `
+            -p:DebugSymbols=false `
+            -o dist/framework-dependent
           Copy-Item README.md, LICENSE dist/framework-dependent/
 
-      - name: Package Release ZIP archives & SHA-256 checksums
+      - name: Verify Clean Output & Package Release ZIPs
         shell: pwsh
         run: |
           $tag = "${{ steps.meta.outputs.tag }}"
+          Write-Host "=== Standalone files ==="
+          Get-ChildItem dist/standalone | Format-Table Name, Length
+          Write-Host "=== Framework-dependent files ==="
+          Get-ChildItem dist/framework-dependent | Format-Table Name, Length
+
           New-Item -ItemType Directory -Force -Path dist/release | Out-Null
           $zipStandalone = "dist/release/StudentTest-$tag-win-x64-standalone.zip"
           $zipFramework  = "dist/release/StudentTest-$tag-win-x64.zip"
 
+          $ProgressPreference = 'SilentlyContinue'
           Compress-Archive -Path dist/standalone/* -DestinationPath $zipStandalone -CompressionLevel Optimal
           Compress-Archive -Path dist/framework-dependent/* -DestinationPath $zipFramework -CompressionLevel Optimal
 
@@ -82,18 +102,17 @@ jobs:
 
           ระบบบริหารจัดการการสอบ ออกข้อสอบ สร้างกระดาษคำตอบ และตรวจข้อสอบอัตโนมัติ (OMR) สำหรับสถานศึกษา พัฒนาโดย **kuromineko_dev** เผยแพร่ภายใต้สัญญาอนุญาต **MIT License** (ใช้งานฟรีเต็มรูปแบบและพัฒนาต่อยอดได้โดยไม่มีเงื่อนไข)
 
-          ## ไฟล์สำหรับดาวน์โหลด
-          - **`StudentTest-__TAG__-win-x64-standalone.zip` (แนะนำ)**: แตกไฟล์แล้วเปิด `StudentTest.exe` ใช้งานได้ทันที ไม่ต้องติดตั้ง .NET 10 Runtime เพิ่มเติม
-          - **`StudentTest-__TAG__-win-x64.zip`**: ขนาดไฟล์เล็กกว่า (สำหรับเครื่องที่ติดตั้ง .NET 10 Desktop Runtime ไว้แล้ว)
+          ## ไฟล์สำหรับดาวน์โหลด (สะอาด ไร้ไฟล์ `.dll` กระจุย)
+          - **`StudentTest-__TAG__-win-x64-standalone.zip` (แนะนำ)**: รวมทุกไลบรารีไว้ในไฟล์ **`StudentTest.exe` เพียงไฟล์เดียว** แตกไฟล์แล้วดับเบิลคลิกใช้งานได้ทันที ไม่ต้องติดตั้ง .NET 10 Runtime เพิ่มเติม
+          - **`StudentTest-__TAG__-win-x64.zip`**: ไฟล์ **`StudentTest.exe` เดี่ยวขนาดเล็ก** (สำหรับเครื่องที่ติดตั้ง .NET 10 Desktop Runtime ไว้แล้ว)
           - **`SHA256SUMS.txt`**: ค่าตรวจสอบความสมบูรณ์ของไฟล์
 
           ## ไฮไลต์เวอร์ชัน __TAG__
-          - ถอดระบบ USB Hardlock และไฟล์ `.LIC` ออกทั้งหมด ใช้งานฟรีเต็มรูปแบบ
-          - ปรับ UI สไตล์ **BookMark 2551 (มาตรฐาน สพฐ.)** พร้อมไอคอน Vector SVG และไอคอนประจำโปรแกรม
-          - ส่งออกฐานข้อมูลรายครู **1 ไฟล์ต่อครู 1 คน** รวมทุกวิชา/ระดับชั้นที่สอน และโหลดรหัส/ชื่อครูอัตโนมัติตอน Login
-          - ตรวจข้อสอบ OMR ด้วย OpenCV (ไฟล์ภาพ, กล้อง Webcam และมือถือผ่าน Wi-Fi + QR Code), บาร์โค้ด Code 39 และพิมพ์รายงานสรุปผล Excel
-          - **เมนู 5 (ส่งออกฐานข้อมูลสำหรับเว็บ)**: ส่งออกไฟล์ `.STDB` ปลอดข้อมูลลับ (DB ตั้งต้น, แยกรายการสอบ และรวมทุกการสอบ) พร้อม SHA-256 Hash ตาม PDPA ใช้งานคู่กับ [StudentTest-Webportal](https://github.com/kuromineko/StudentTest-Webportal)
-          - เพิ่มหน้าต่าง **เกี่ยวกับระบบ & ผู้พัฒนา (About)**
+          - จัดระเบียบผลลัพธ์การคอมไพล์ C#: ย้ายไฟล์ `.dll` ไลบรารีและ `runtimes/` ทั้งหมดเก็บในโฟลเดอร์ `lib/` สำหรับการ Build ปกติ และแพ็กเป็น Single-File `StudentTest.exe` เดี่ยวสำหรับการออก Release
+          - ตัดโฟลเดอร์ภาษาต่างประเทศที่ไม่จำเป็น (`.pdb` / satellite locales) ออกจากผลลัพธ์ Release
+          - ถอดระบบ USB Hardlock และไฟล์ `.LIC` ออกทั้งหมด ใช้งานฟรีเต็มรูปแบบภายใต้ MIT License
+          - ปรับ UI สไตล์ **BookMark 2551 (มาตรฐาน สพฐ.)** พร้อมไอคอน Vector SVG, ไอคอนประจำโปรแกรม และหน้าต่าง **เกี่ยวกับระบบ & ผู้พัฒนา (About)**
+          - **เมนู 5 (ส่งออกฐานข้อมูลสำหรับเว็บ)**: ส่งออกไฟล์ `.STDB` ปลอดข้อมูลลับใช้งานคู่กับ [StudentTest-Webportal](https://github.com/kuromineko/StudentTest-Webportal)
           '@
           $notesTemplate.Replace('__TAG__', $tag) | Out-File -FilePath dist/release/NOTES.md -Encoding utf8
 
