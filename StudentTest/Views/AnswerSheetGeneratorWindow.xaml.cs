@@ -33,7 +33,8 @@ namespace StudentTest.Views
         private readonly TeacherSubjectModel _subject;
         private readonly string _schoolName;
         private readonly string _teacherName;
-        private readonly int _effectiveTotalQuestions;
+        private readonly int _subjectTotalQuestions;
+        private int _effectiveTotalQuestions;
 
         private SolidColorBrush _themeBrush = new SolidColorBrush(Color.FromRgb(32, 56, 100));
 
@@ -48,14 +49,21 @@ namespace StudentTest.Views
             if (_subject.TotalQuestions > 100)
             {
                 MessageBox.Show($"วิชานี้ระบุจำนวนข้อสอบ {_subject.TotalQuestions} ข้อ แต่กระดาษคำตอบ OMR รองรับสูงสุด 100 ข้อ (4 คอลัมน์)\nระบบจะจำกัดแสดงผลที่ 100 ข้อ", "แจ้งเตือน", MessageBoxButton.OK, MessageBoxImage.Warning);
-                _effectiveTotalQuestions = 100;
+                _subjectTotalQuestions = 100;
             }
             else
             {
-                _effectiveTotalQuestions = _subject.TotalQuestions > 0 ? _subject.TotalQuestions : 50;
+                _subjectTotalQuestions = _subject.TotalQuestions > 0 ? _subject.TotalQuestions : 50;
+            }
+            _effectiveTotalQuestions = _subjectTotalQuestions;
+
+            int autoCols = Math.Max(1, (int)Math.Ceiling(_subjectTotalQuestions / 25.0));
+            if (CbiSheetAuto != null)
+            {
+                CbiSheetAuto.Content = $"ตามจำนวนข้อสอบจริงของวิชา ({_subjectTotalQuestions} ข้อ · {autoCols} คอลัมน์)";
             }
 
-            TxtSubjectName.Text = $"{_subject.SubjectCode} - {_subject.SubjectName}\n(จำนวน {_effectiveTotalQuestions} ข้อ)";
+            TxtSubjectName.Text = $"{_subject.SubjectCode} - {_subject.SubjectName}\n(ข้อสอบจริง {_subjectTotalQuestions} ข้อ)";
             DpExamDate.SelectedDate = DateTime.Now;
 
             LoadDefaultTermYear();
@@ -101,6 +109,25 @@ namespace StudentTest.Views
             }
         }
 
+        private void UpdateSelectedSheetQuestions()
+        {
+            _effectiveTotalQuestions = _subjectTotalQuestions;
+            if (CmbSheetQuestions?.SelectedItem is ComboBoxItem selected && selected.Tag != null)
+            {
+                string tag = selected.Tag.ToString() ?? "auto";
+                if (!string.Equals(tag, "auto", StringComparison.OrdinalIgnoreCase) &&
+                    int.TryParse(tag, out int presetQ) && presetQ >= 1 && presetQ <= 100)
+                {
+                    _effectiveTotalQuestions = presetQ;
+                }
+            }
+        }
+
+        private void CmbSheetQuestions_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (IsLoaded) GeneratePreview();
+        }
+
         private void CmbThemeColor_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (IsLoaded) GeneratePreview();
@@ -114,6 +141,7 @@ namespace StudentTest.Views
         private void BtnGenerateBlank_Click(object sender, RoutedEventArgs e)
         {
             UpdateThemeColor();
+            UpdateSelectedSheetQuestions();
 
             FixedDocument document = new FixedDocument();
             SheetRequest req = new SheetRequest { IsBlankTemplate = true };
@@ -155,6 +183,7 @@ namespace StudentTest.Views
         private void GeneratePreview()
         {
             UpdateThemeColor();
+            UpdateSelectedSheetQuestions();
 
             FixedDocument document = new FixedDocument();
             bool isA4 = (RbSizeA4?.IsChecked == true);
@@ -605,9 +634,9 @@ namespace StudentTest.Views
             });
 
             int itemsPerCol = 25;
-            int totalCols = (int)Math.Ceiling((double)_effectiveTotalQuestions / itemsPerCol);
+            int totalCols = Math.Max(1, (int)Math.Ceiling((double)_effectiveTotalQuestions / itemsPerCol));
 
-            Grid qGrid = new Grid();
+            Grid qGrid = new Grid { MinHeight = itemsPerCol * 20 };
             for (int i = 0; i < totalCols; i++) qGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
             int currentQ = 1;

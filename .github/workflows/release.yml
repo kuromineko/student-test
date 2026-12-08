@@ -110,7 +110,8 @@ jobs:
           - จัดระเบียบผลลัพธ์การคอมไพล์ C#: ย้ายไฟล์ `.dll` ไลบรารีและ `runtimes/` ทั้งหมดเก็บในโฟลเดอร์ `lib/` สำหรับการ Build ปกติ และแพ็กเป็น Single-File `StudentTest.exe` เดี่ยวสำหรับการออก Release
           - ตัดโฟลเดอร์ภาษาต่างประเทศที่ไม่จำเป็น (`.pdb` / satellite locales) ออกจากผลลัพธ์ Release
           - ถอดระบบ USB Hardlock และไฟล์ `.LIC` ออกทั้งหมด ใช้งานฟรีเต็มรูปแบบภายใต้ MIT License
-          - ปรับ UI สไตล์ **BookMark 2551 (มาตรฐาน สพฐ.)** พร้อมไอคอน Vector SVG, ไอคอนประจำโปรแกรม และหน้าต่าง **เกี่ยวกับระบบ & ผู้พัฒนา (About)**
+          - ออกแบบส่วนติดต่อผู้ใช้เรียงตามลำดับขั้นตอนอย่างเป็นระบบตามมาตรฐานสถานศึกษา พร้อมไอคอน Vector SVG, ไอคอนประจำโปรแกรม และหน้าต่าง **เกี่ยวกับระบบ & ผู้พัฒนา (About)**
+          - เพิ่มตัวเลือกขนาดกระดาษคำตอบ OMR (**ตามข้อจริง / 20 / 50 / 80 / 100 ข้อ**) และตรึงความสูงกรอบคำตอบ 25 แถวให้เข้ากันได้ 100% กับ [StudentTest-Webportal](https://github.com/kuromineko/StudentTest-Webportal)
           - **เมนู 5 (ส่งออกฐานข้อมูลสำหรับเว็บ)**: ส่งออกไฟล์ `.STDB` ปลอดข้อมูลลับใช้งานคู่กับ [StudentTest-Webportal](https://github.com/kuromineko/StudentTest-Webportal)
           '@
           $notesTemplate.Replace('__TAG__', $tag) | Out-File -FilePath dist/release/NOTES.md -Encoding utf8

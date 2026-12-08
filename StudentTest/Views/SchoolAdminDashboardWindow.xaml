@@ -18,7 +18,7 @@
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
-            <!-- เมนูซ้ายสไตล์ BookMark 2551 (เรียงลำดับขั้นตอน 1 -> 2 -> 3 -> 4) -->
+            <!-- เมนูซ้ายเรียงตามลำดับขั้นตอนการปฏิบัติงาน -->
             <Border Grid.Column="0" Background="{StaticResource ObecNavyBrush}" BorderBrush="#11284D" BorderThickness="0,0,1,0">
                 <DockPanel>
                     <Border DockPanel.Dock="Top" Background="#142E58" BorderBrush="{StaticResource ObecGoldBrush}" BorderThickness="0,0,0,2" Padding="14,16">
@@ -110,7 +110,7 @@
                 </Border>
 
                 <Grid Grid.Row="1" Margin="16">
-                    <!-- หน้าแรกแบบปุ่มลัดขั้นตอน BookMark 2551 -->
+                    <!-- หน้าแรกแบบปุ่มลัดขั้นตอนการทำงาน -->
                     <Border x:Name="ViewHome" Style="{StaticResource ObecCardBorder}" Padding="28">
                         <StackPanel VerticalAlignment="Center" MaxWidth="900">
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,8">

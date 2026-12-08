@@ -18,7 +18,7 @@
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
-            <!-- เมนูซ้ายสไตล์ BookMark 2551 -->
+            <!-- เมนูซ้ายเรียงตามลำดับขั้นตอนครูผู้สอน -->
             <Border Grid.Column="0" Background="{StaticResource ObecNavyBrush}" BorderBrush="#11284D" BorderThickness="0,0,1,0">
                 <DockPanel>
                     <Border DockPanel.Dock="Top" Background="#142E58" BorderBrush="{StaticResource ObecGoldBrush}" BorderThickness="0,0,0,2" Padding="14,16">
@@ -108,14 +108,14 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- 2. หน้าตารางรายวิชาของครู (แสดงเป็นหน้าหลักทันทีเหมือน BookMark 2551) -->
+                    <!-- 2. หน้าตารางรายวิชาของครู (แสดงเป็นหน้าหลักทันที) -->
                     <Grid x:Name="ViewSubjects" Visibility="Visible">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
 
-                        <!-- แถบเครื่องมือ 4 ขั้นตอนแบบ BookMark 2551 สำหรับรายวิชาที่เลือก -->
+                        <!-- แถบเครื่องมือ 4 ขั้นตอนหลักสำหรับรายวิชาที่เลือก -->
                         <Border Grid.Row="0" Style="{StaticResource ObecCardBorder}" Margin="0,0,0,14">
                             <Grid>
                                 <Grid.RowDefinitions>

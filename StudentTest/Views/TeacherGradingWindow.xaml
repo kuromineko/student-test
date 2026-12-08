@@ -37,10 +37,13 @@
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
 
-                    <!-- 1. เลือกวิชาที่ตรวจ -->
+                    <!-- 1. เลือกวิชาที่ตรวจ + รูปแบบกระดาษคำตอบ -->
                     <StackPanel Grid.Row="0" Margin="0,0,0,12">
                         <TextBlock Text="1. เลือกวิชาที่ต้องการตรวจ:" FontWeight="Bold" FontSize="12" Foreground="{StaticResource ObecTextPrimaryBrush}" Margin="0,0,0,4"/>
-                        <ComboBox x:Name="CmbSubjects" Style="{StaticResource ObecComboBox}" DisplayMemberPath="SubjectName" SelectionChanged="CmbSubjects_SelectionChanged"/>
+                        <ComboBox x:Name="CmbSubjects" Style="{StaticResource ObecComboBox}" DisplayMemberPath="SubjectName" SelectionChanged="CmbSubjects_SelectionChanged" Margin="0,0,0,8"/>
+
+                        <TextBlock Text="แบบกระดาษคำตอบที่ใช้พิมพ์:" FontWeight="Bold" FontSize="12" Foreground="{StaticResource ObecTextPrimaryBrush}" Margin="0,0,0,4"/>
+                        <ComboBox x:Name="CmbSheetQuestions" Style="{StaticResource ObecComboBox}"/>
                     </StackPanel>
 
                     <!-- 2. เลือกโหมดการนำเข้าภาพ -->

@@ -75,7 +75,11 @@ namespace StudentTest.Views
                 TxtSubjectInfo.Text = $"วิชา: {_currentSubject.SubjectName} ({_currentSubject.SubjectCode}) ระดับชั้น {_currentSubject.ClassLevel}";
             }
             LoadAllSubjects();
-            if (_currentSubject != null && _students.Count == 0) LoadStudents();
+            if (_currentSubject != null && _students.Count == 0)
+            {
+                UpdateSheetQuestionOptions();
+                LoadStudents();
+            }
         }
 
         protected override void OnClosed(EventArgs e)
@@ -630,8 +634,51 @@ namespace StudentTest.Views
             {
                 _currentSubject = selected;
                 TxtSubjectInfo.Text = $"วิชา: {_currentSubject.SubjectName} ({_currentSubject.SubjectCode}) ระดับชั้น {_currentSubject.ClassLevel}";
+                UpdateSheetQuestionOptions();
                 LoadStudents();
             }
+        }
+
+        private void UpdateSheetQuestionOptions()
+        {
+            if (CmbSheetQuestions == null) return;
+
+            int totalQ = _currentSubject != null && _currentSubject.TotalQuestions > 0
+                ? Math.Min(_currentSubject.TotalQuestions, 100)
+                : 50;
+            int autoCols = Math.Max(1, (int)Math.Ceiling(totalQ / 25.0));
+
+            CmbSheetQuestions.Items.Clear();
+            CmbSheetQuestions.Items.Add(new ComboBoxItem
+            {
+                Tag = totalQ,
+                Content = $"ตามจำนวนข้อจริง ({totalQ} ข้อ · {autoCols} คอลัมน์)"
+            });
+
+            int[] presets = { 20, 50, 80, 100 };
+            foreach (int p in presets)
+            {
+                if (p >= totalQ && p != totalQ)
+                {
+                    int cols = Math.Max(1, (int)Math.Ceiling(p / 25.0));
+                    CmbSheetQuestions.Items.Add(new ComboBoxItem
+                    {
+                        Tag = p,
+                        Content = $"แบบ {p} ข้อ ({cols} คอลัมน์)"
+                    });
+                }
+            }
+
+            CmbSheetQuestions.SelectedIndex = 0;
+        }
+
+        private int GetSelectedSheetQuestions(int actualTotalQuestions)
+        {
+            if (CmbSheetQuestions?.SelectedItem is ComboBoxItem item && item.Tag is int sheetQ)
+            {
+                return Math.Clamp(Math.Max(actualTotalQuestions, sheetQ), 1, 100);
+            }
+            return actualTotalQuestions;
         }
 
         private void InitializeResultTable()
@@ -1082,11 +1129,12 @@ namespace StudentTest.Views
             int totalQuestions = _currentSubject != null && _currentSubject.TotalQuestions > 0
                 ? Math.Min(_currentSubject.TotalQuestions, 100)
                 : 50;
+            int sheetQuestions = GetSelectedSheetQuestions(totalQuestions);
             int[] studentAnswers = new int[totalQuestions];
             int doubleMarkedCount = 0;
 
             int itemsPerCol = 25;
-            int totalCols = Math.Max(1, (int)Math.Ceiling((double)totalQuestions / itemsPerCol));
+            int totalCols = Math.Max(1, (int)Math.Ceiling((double)sheetQuestions / itemsPerCol));
 
             float topMargin = qMaxHeight * 0.042f;
             float bottomMargin = qMaxHeight * 0.005f;
