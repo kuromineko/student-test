@@ -123,6 +123,131 @@ namespace StudentTest.Services
                     StudentId TEXT NOT NULL,
                     Score REAL NOT NULL,
                     ImportedDate DATETIME DEFAULT CURRENT_TIMESTAMP
+                );
+
+                CREATE TABLE IF NOT EXISTS PortalSettings (
+                    SettingKey TEXT PRIMARY KEY,
+                    SettingValue TEXT NOT NULL DEFAULT ''
+                );
+
+                CREATE TABLE IF NOT EXISTS Announcements (
+                    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    Title TEXT NOT NULL,
+                    Content TEXT NOT NULL,
+                    AuthorRole TEXT NOT NULL DEFAULT 'admin',
+                    AuthorCode TEXT NOT NULL DEFAULT '',
+                    AuthorName TEXT NOT NULL DEFAULT '',
+                    TargetAudience TEXT NOT NULL DEFAULT 'all',
+                    TargetLevel TEXT NOT NULL DEFAULT '',
+                    TargetRoom TEXT NOT NULL DEFAULT '',
+                    IsPinned INTEGER NOT NULL DEFAULT 0,
+                    IsActive INTEGER NOT NULL DEFAULT 1,
+                    CreatedAt TEXT NOT NULL DEFAULT ''
+                );
+
+                CREATE TABLE IF NOT EXISTS ClassTimetables (
+                    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    Semester TEXT NOT NULL DEFAULT '1',
+                    AcademicYear TEXT NOT NULL DEFAULT '',
+                    DayOfWeek INTEGER NOT NULL,
+                    PeriodNo INTEGER NOT NULL,
+                    StartTime TEXT NOT NULL DEFAULT '',
+                    EndTime TEXT NOT NULL DEFAULT '',
+                    ClassLevel TEXT NOT NULL,
+                    Room TEXT NOT NULL DEFAULT '',
+                    SubjectCode TEXT NOT NULL DEFAULT '',
+                    SubjectName TEXT NOT NULL DEFAULT '',
+                    TeacherCode TEXT NOT NULL DEFAULT '',
+                    TeacherName TEXT NOT NULL DEFAULT '',
+                    Classroom TEXT NOT NULL DEFAULT '',
+                    CreatedAt TEXT NOT NULL DEFAULT '',
+                    UNIQUE(Semester, AcademicYear, DayOfWeek, PeriodNo, ClassLevel, Room)
+                );
+
+                CREATE TABLE IF NOT EXISTS ExamSchedules (
+                    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    ProjectId INTEGER NOT NULL DEFAULT 0,
+                    ExamDate TEXT NOT NULL,
+                    StartTime TEXT NOT NULL DEFAULT '09:00',
+                    EndTime TEXT NOT NULL DEFAULT '10:00',
+                    ClassLevel TEXT NOT NULL DEFAULT '',
+                    SubjectCode TEXT NOT NULL DEFAULT '',
+                    SubjectName TEXT NOT NULL DEFAULT '',
+                    ExamRoom TEXT NOT NULL DEFAULT '',
+                    ProctorName TEXT NOT NULL DEFAULT '',
+                    Note TEXT NOT NULL DEFAULT '',
+                    CreatedAt TEXT NOT NULL DEFAULT ''
+                );
+
+                CREATE TABLE IF NOT EXISTS AttendanceRecords (
+                    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    SubjectCode TEXT NOT NULL,
+                    ClassLevel TEXT NOT NULL DEFAULT '',
+                    Room TEXT NOT NULL DEFAULT '',
+                    AttendDate TEXT NOT NULL,
+                    PeriodNo INTEGER NOT NULL DEFAULT 1,
+                    StudentId TEXT NOT NULL,
+                    Status TEXT NOT NULL DEFAULT 'present',
+                    Note TEXT NOT NULL DEFAULT '',
+                    RecordedBy TEXT NOT NULL DEFAULT '',
+                    UpdatedAt TEXT NOT NULL DEFAULT '',
+                    UNIQUE(SubjectCode, AttendDate, PeriodNo, StudentId)
+                );
+
+                CREATE TABLE IF NOT EXISTS GradeStructures (
+                    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    Semester TEXT NOT NULL DEFAULT '1',
+                    AcademicYear TEXT NOT NULL DEFAULT '',
+                    SubjectCode TEXT NOT NULL,
+                    SubjectName TEXT NOT NULL DEFAULT '',
+                    ClassLevel TEXT NOT NULL DEFAULT '',
+                    TeacherCode TEXT NOT NULL DEFAULT '',
+                    TeacherName TEXT NOT NULL DEFAULT '',
+                    Credits REAL NOT NULL DEFAULT 1.0,
+                    WCollect1 REAL NOT NULL DEFAULT 20,
+                    WMidterm REAL NOT NULL DEFAULT 20,
+                    WCollect2 REAL NOT NULL DEFAULT 30,
+                    WFinal REAL NOT NULL DEFAULT 30,
+                    LabelC1 TEXT NOT NULL DEFAULT 'เก็บก่อนกลางภาค',
+                    LabelMid TEXT NOT NULL DEFAULT 'สอบกลางภาค',
+                    LabelC2 TEXT NOT NULL DEFAULT 'เก็บหลังกลางภาค',
+                    LabelFin TEXT NOT NULL DEFAULT 'สอบปลายภาค',
+                    IsPublished INTEGER NOT NULL DEFAULT 0,
+                    UpdatedAt TEXT NOT NULL DEFAULT '',
+                    UNIQUE(Semester, AcademicYear, SubjectCode, ClassLevel)
+                );
+
+                CREATE TABLE IF NOT EXISTS GradeRecords (
+                    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    StructureId INTEGER NOT NULL,
+                    StudentId TEXT NOT NULL,
+                    SCollect1 REAL NOT NULL DEFAULT 0,
+                    SMidterm REAL NOT NULL DEFAULT 0,
+                    SCollect2 REAL NOT NULL DEFAULT 0,
+                    SFinal REAL NOT NULL DEFAULT 0,
+                    TotalScore REAL NOT NULL DEFAULT 0,
+                    GradeCode TEXT NOT NULL DEFAULT '0',
+                    SpecialStatus TEXT NOT NULL DEFAULT '',
+                    Note TEXT NOT NULL DEFAULT '',
+                    UpdatedAt TEXT NOT NULL DEFAULT '',
+                    UNIQUE(StructureId, StudentId),
+                    FOREIGN KEY (StructureId) REFERENCES GradeStructures(Id) ON DELETE CASCADE
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_tt_class ON ClassTimetables(Semester, AcademicYear, ClassLevel, Room);
+                CREATE INDEX IF NOT EXISTS idx_tt_teacher ON ClassTimetables(Semester, AcademicYear, TeacherCode);
+                CREATE INDEX IF NOT EXISTS idx_att_subj ON AttendanceRecords(SubjectCode, AttendDate);
+                CREATE INDEX IF NOT EXISTS idx_grade_rec_stu ON GradeRecords(StudentId);
+
+                CREATE TABLE IF NOT EXISTS PromotionLogs (
+                    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    AcademicYear TEXT NOT NULL DEFAULT '',
+                    MovedCount INTEGER NOT NULL DEFAULT 0,
+                    GraduatedCount INTEGER NOT NULL DEFAULT 0,
+                    ExcludedCount INTEGER NOT NULL DEFAULT 0,
+                    SummaryText TEXT NOT NULL DEFAULT '',
+                    BackupFile TEXT NOT NULL DEFAULT '',
+                    CreatedAt TEXT NOT NULL DEFAULT ''
                 );";
 
             using (var command = new SqliteCommand(createTablesQuery, connection))
@@ -182,6 +307,80 @@ namespace StudentTest.Services
                 using var alterCmd = new SqliteCommand($"ALTER TABLE {tableName} ADD COLUMN {columnName} {columnDefinition};", connection);
                 alterCmd.ExecuteNonQuery();
             }
+        }
+
+        public static string GetBackupDirectory(string masterDbPath)
+        {
+            string baseDir = Path.GetDirectoryName(Path.GetFullPath(masterDbPath)) ?? AppContext.BaseDirectory;
+            string backupDir = Path.Combine(baseDir, "Backups");
+            Directory.CreateDirectory(backupDir);
+            return backupDir;
+        }
+
+        public static string CreateBackupSnapshot(string masterDbPath, string prefix = "backup", string? customOutputPath = null)
+        {
+            EnsureSchema(masterDbPath);
+            using (var conn = new SqliteConnection($"Data Source={masterDbPath}"))
+            {
+                conn.Open();
+                try
+                {
+                    using var cp = new SqliteCommand("PRAGMA wal_checkpoint(TRUNCATE);", conn);
+                    cp.ExecuteNonQuery();
+                }
+                catch { }
+            }
+            SqliteConnection.ClearAllPools();
+
+            string destPath;
+            if (!string.IsNullOrWhiteSpace(customOutputPath))
+            {
+                destPath = customOutputPath;
+            }
+            else
+            {
+                string backupDir = GetBackupDirectory(masterDbPath);
+                string baseName = SanitizeFileName(Path.GetFileNameWithoutExtension(masterDbPath));
+                string safePref = SanitizeFileName(string.IsNullOrWhiteSpace(prefix) ? "backup" : prefix);
+                destPath = Path.Combine(backupDir, $"{baseName}_{safePref}_{DateTime.Now:yyyyMMdd_HHmmss}.STDB");
+            }
+
+            File.Copy(masterDbPath, destPath, true);
+            return destPath;
+        }
+
+        public static string RestoreFromBackup(string masterDbPath, string backupFilePath)
+        {
+            if (!File.Exists(backupFilePath))
+                throw new FileNotFoundException("ไม่พบไฟล์สำรองข้อมูลที่ต้องการกู้คืน", backupFilePath);
+
+            // ตรวจสอบว่าเป็นไฟล์ SQLite 3 ที่ถูกต้องและมีตารางหลัก
+            byte[] header = new byte[16];
+            using (var fs = File.OpenRead(backupFilePath))
+            {
+                if (fs.Read(header, 0, 16) < 16 || Encoding.ASCII.GetString(header) != "SQLite format 3\0")
+                    throw new InvalidOperationException("ไฟล์ที่เลือกไม่ใช่ไฟล์ฐานข้อมูล .STDB (SQLite 3) ที่ถูกต้อง");
+            }
+
+            using (var testConn = new SqliteConnection($"Data Source={backupFilePath};Mode=ReadOnly"))
+            {
+                testConn.Open();
+                using var cmd = new SqliteCommand("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('MasterSchoolInfo','Students','Users')", testConn);
+                long cnt = Convert.ToInt64(cmd.ExecuteScalar() ?? 0);
+                if (cnt < 2)
+                    throw new InvalidOperationException("ไฟล์นี้ไม่ใช่ฐานข้อมูลหลักของ StudentTest Desktop (ไม่พบตารางข้อมูลโรงเรียน/นักเรียน)");
+            }
+
+            // สำรองข้อมูลปัจจุบันเก็บไว้ก่อนกู้คืนเสมอ
+            string safetyPath = CreateBackupSnapshot(masterDbPath, "pre_restore");
+
+            SqliteConnection.ClearAllPools();
+            try { if (File.Exists(masterDbPath + "-wal")) File.Delete(masterDbPath + "-wal"); } catch { }
+            try { if (File.Exists(masterDbPath + "-shm")) File.Delete(masterDbPath + "-shm"); } catch { }
+
+            File.Copy(backupFilePath, masterDbPath, true);
+            EnsureSchema(masterDbPath);
+            return safetyPath;
         }
 
         public static void CreateSchoolDatabase(
@@ -363,6 +562,39 @@ namespace StudentTest.Services
                     cmd.ExecuteNonQuery();
                 }
 
+                // 7. เก็บเฉพาะตารางสอน, เช็คชื่อ, เก็บคะแนน/เกรด, ตารางสอบ และประกาศที่เกี่ยวข้องกับครูคนนี้
+                if (!string.IsNullOrWhiteSpace(teacherCode))
+                {
+                    using var cmdTt = new SqliteCommand("DELETE FROM ClassTimetables WHERE TeacherCode != @tc;", connection);
+                    cmdTt.Parameters.AddWithValue("@tc", teacherCode.Trim());
+                    cmdTt.ExecuteNonQuery();
+                }
+
+                using (var cmdAtt = new SqliteCommand("DELETE FROM AttendanceRecords WHERE SubjectCode NOT IN (SELECT DISTINCT SubjectCode FROM ExamSubjects);", connection))
+                {
+                    cmdAtt.ExecuteNonQuery();
+                }
+
+                using (var cmdGr = new SqliteCommand("DELETE FROM GradeRecords WHERE StructureId NOT IN (SELECT Id FROM GradeStructures WHERE SubjectCode IN (SELECT DISTINCT SubjectCode FROM ExamSubjects));", connection))
+                {
+                    cmdGr.ExecuteNonQuery();
+                }
+                using (var cmdGs = new SqliteCommand("DELETE FROM GradeStructures WHERE SubjectCode NOT IN (SELECT DISTINCT SubjectCode FROM ExamSubjects);", connection))
+                {
+                    cmdGs.ExecuteNonQuery();
+                }
+
+                using (var cmdSc = new SqliteCommand("DELETE FROM ExamSchedules WHERE ProjectId != @pid AND ProjectId != 0;", connection))
+                {
+                    cmdSc.Parameters.AddWithValue("@pid", projectId);
+                    cmdSc.ExecuteNonQuery();
+                }
+
+                using (var cmdAnn = new SqliteCommand("DELETE FROM Announcements WHERE IsActive = 0;", connection))
+                {
+                    cmdAnn.ExecuteNonQuery();
+                }
+
                 using (var cmd = new SqliteCommand("VACUUM;", connection))
                 {
                     cmd.ExecuteNonQuery();
@@ -481,6 +713,102 @@ namespace StudentTest.Services
                     StudentId TEXT NOT NULL,
                     Score REAL NOT NULL,
                     ImportedDate TEXT
+                );
+
+                CREATE TABLE PortalSettings (
+                    SettingKey TEXT PRIMARY KEY,
+                    SettingValue TEXT NOT NULL DEFAULT ''
+                );
+
+                CREATE TABLE Announcements (
+                    Id INTEGER PRIMARY KEY,
+                    Title TEXT NOT NULL,
+                    Content TEXT NOT NULL,
+                    AuthorRole TEXT NOT NULL DEFAULT 'admin',
+                    AuthorName TEXT NOT NULL DEFAULT '',
+                    TargetAudience TEXT NOT NULL DEFAULT 'all',
+                    TargetLevel TEXT NOT NULL DEFAULT '',
+                    TargetRoom TEXT NOT NULL DEFAULT '',
+                    IsPinned INTEGER NOT NULL DEFAULT 0,
+                    IsActive INTEGER NOT NULL DEFAULT 1,
+                    CreatedAt TEXT NOT NULL DEFAULT ''
+                );
+
+                CREATE TABLE ClassTimetables (
+                    Semester TEXT NOT NULL,
+                    AcademicYear TEXT NOT NULL,
+                    DayOfWeek INTEGER NOT NULL,
+                    PeriodNo INTEGER NOT NULL,
+                    StartTime TEXT NOT NULL DEFAULT '',
+                    EndTime TEXT NOT NULL DEFAULT '',
+                    ClassLevel TEXT NOT NULL,
+                    Room TEXT NOT NULL DEFAULT '',
+                    SubjectCode TEXT NOT NULL DEFAULT '',
+                    SubjectName TEXT NOT NULL DEFAULT '',
+                    TeacherName TEXT NOT NULL DEFAULT '',
+                    Classroom TEXT NOT NULL DEFAULT '',
+                    CreatedAt TEXT NOT NULL DEFAULT ''
+                );
+
+                CREATE TABLE ExamSchedules (
+                    ProjectId INTEGER NOT NULL DEFAULT 0,
+                    ExamDate TEXT NOT NULL,
+                    StartTime TEXT NOT NULL DEFAULT '09:00',
+                    EndTime TEXT NOT NULL DEFAULT '10:00',
+                    ClassLevel TEXT NOT NULL DEFAULT '',
+                    SubjectCode TEXT NOT NULL DEFAULT '',
+                    SubjectName TEXT NOT NULL DEFAULT '',
+                    ExamRoom TEXT NOT NULL DEFAULT '',
+                    ProctorName TEXT NOT NULL DEFAULT '',
+                    Note TEXT NOT NULL DEFAULT '',
+                    CreatedAt TEXT NOT NULL DEFAULT ''
+                );
+
+                CREATE TABLE AttendanceRecords (
+                    SubjectCode TEXT NOT NULL,
+                    ClassLevel TEXT NOT NULL DEFAULT '',
+                    Room TEXT NOT NULL DEFAULT '',
+                    AttendDate TEXT NOT NULL,
+                    PeriodNo INTEGER NOT NULL DEFAULT 1,
+                    StudentId TEXT NOT NULL,
+                    Status TEXT NOT NULL DEFAULT 'present',
+                    Note TEXT NOT NULL DEFAULT '',
+                    UpdatedAt TEXT NOT NULL DEFAULT ''
+                );
+
+                CREATE TABLE GradeStructures (
+                    Id INTEGER PRIMARY KEY,
+                    Semester TEXT NOT NULL,
+                    AcademicYear TEXT NOT NULL,
+                    SubjectCode TEXT NOT NULL,
+                    SubjectName TEXT NOT NULL DEFAULT '',
+                    ClassLevel TEXT NOT NULL DEFAULT '',
+                    TeacherName TEXT NOT NULL DEFAULT '',
+                    Credits REAL NOT NULL DEFAULT 1.0,
+                    WCollect1 REAL NOT NULL DEFAULT 20,
+                    WMidterm REAL NOT NULL DEFAULT 20,
+                    WCollect2 REAL NOT NULL DEFAULT 30,
+                    WFinal REAL NOT NULL DEFAULT 30,
+                    LabelC1 TEXT NOT NULL DEFAULT 'เก็บก่อนกลางภาค',
+                    LabelMid TEXT NOT NULL DEFAULT 'สอบกลางภาค',
+                    LabelC2 TEXT NOT NULL DEFAULT 'เก็บหลังกลางภาค',
+                    LabelFin TEXT NOT NULL DEFAULT 'สอบปลายภาค',
+                    IsPublished INTEGER NOT NULL DEFAULT 1,
+                    UpdatedAt TEXT NOT NULL DEFAULT ''
+                );
+
+                CREATE TABLE GradeRecords (
+                    StructureId INTEGER NOT NULL,
+                    StudentId TEXT NOT NULL,
+                    SCollect1 REAL NOT NULL DEFAULT 0,
+                    SMidterm REAL NOT NULL DEFAULT 0,
+                    SCollect2 REAL NOT NULL DEFAULT 0,
+                    SFinal REAL NOT NULL DEFAULT 0,
+                    TotalScore REAL NOT NULL DEFAULT 0,
+                    GradeCode TEXT NOT NULL DEFAULT '0',
+                    SpecialStatus TEXT NOT NULL DEFAULT '',
+                    Note TEXT NOT NULL DEFAULT '',
+                    UpdatedAt TEXT NOT NULL DEFAULT ''
                 );";
 
             using (var createCmd = new SqliteCommand(createWebSchema, dst, transaction))
@@ -510,9 +838,9 @@ namespace StudentTest.Services
 
             string packageType = includeProjects ? "WEB_RESULT_ONLY" : "WEB_BASE_ONLY";
 
-            // 2. เขียนลายเซ็นระบุว่าเป็นไฟล์ Web-Export ที่ปลอดภัยเท่านั้น
+            // 2. เขียนลายเซ็นระบุว่าเป็นไฟล์ Web-Export ที่ปลอดภัยเท่านั้น (FormatVersion 2 รองรับตารางสอน/สอบ/ประกาศ/เวลาเรียน/เกรด)
             using (var metaCmd = new SqliteCommand(
-                "INSERT INTO WebExportMeta (PackageType, FormatVersion, ExportedDate, ProjectId, SchoolId) VALUES (@pkg, 1, @dt, @pid, @sid)",
+                "INSERT INTO WebExportMeta (PackageType, FormatVersion, ExportedDate, ProjectId, SchoolId) VALUES (@pkg, 2, @dt, @pid, @sid)",
                 dst, transaction))
             {
                 metaCmd.Parameters.AddWithValue("@pkg", packageType);
@@ -655,6 +983,164 @@ namespace StudentTest.Services
                     ins.Parameters.AddWithValue("@dt", reader["ImportedDate"]?.ToString() ?? string.Empty);
                     ins.ExecuteNonQuery();
                     resultsExported++;
+                }
+            }
+
+            // 7. ส่งออกข้อมูลวิชาการสาธารณะสำหรับเว็บ (ตั้งค่าเวลาคาบ, ประกาศ, ตารางเรียน, ตารางสอบ, เวลาเรียน และเกรด ปพ.5 ที่อนุมัติแล้ว)
+            using (var cmd = new SqliteCommand("SELECT SettingKey, SettingValue FROM PortalSettings WHERE SettingKey IN ('TimetableConfig','SignerName','SignerTitle','DirectorName','DirectorTitle')", src))
+            using (var reader = cmd.ExecuteReader())
+            {
+                while (reader.Read())
+                {
+                    using var ins = new SqliteCommand("INSERT INTO PortalSettings (SettingKey, SettingValue) VALUES (@k, @v)", dst, transaction);
+                    ins.Parameters.AddWithValue("@k", reader["SettingKey"]?.ToString() ?? string.Empty);
+                    ins.Parameters.AddWithValue("@v", reader["SettingValue"]?.ToString() ?? string.Empty);
+                    ins.ExecuteNonQuery();
+                }
+            }
+
+            using (var cmd = new SqliteCommand("SELECT Id, Title, Content, AuthorRole, AuthorName, TargetAudience, TargetLevel, TargetRoom, IsPinned, IsActive, CreatedAt FROM Announcements WHERE IsActive = 1", src))
+            using (var reader = cmd.ExecuteReader())
+            {
+                while (reader.Read())
+                {
+                    using var ins = new SqliteCommand("INSERT INTO Announcements (Id, Title, Content, AuthorRole, AuthorName, TargetAudience, TargetLevel, TargetRoom, IsPinned, IsActive, CreatedAt) VALUES (@id,@t,@c,@ar,@an,@ta,@tl,@tr,@ip,@ia,@dt)", dst, transaction);
+                    ins.Parameters.AddWithValue("@id", Convert.ToInt32(reader["Id"]));
+                    ins.Parameters.AddWithValue("@t", reader["Title"]?.ToString() ?? string.Empty);
+                    ins.Parameters.AddWithValue("@c", reader["Content"]?.ToString() ?? string.Empty);
+                    ins.Parameters.AddWithValue("@ar", reader["AuthorRole"]?.ToString() ?? "admin");
+                    ins.Parameters.AddWithValue("@an", reader["AuthorName"]?.ToString() ?? string.Empty);
+                    ins.Parameters.AddWithValue("@ta", reader["TargetAudience"]?.ToString() ?? "all");
+                    ins.Parameters.AddWithValue("@tl", reader["TargetLevel"]?.ToString() ?? string.Empty);
+                    ins.Parameters.AddWithValue("@tr", reader["TargetRoom"]?.ToString() ?? string.Empty);
+                    ins.Parameters.AddWithValue("@ip", Convert.ToInt32(reader["IsPinned"]));
+                    ins.Parameters.AddWithValue("@ia", Convert.ToInt32(reader["IsActive"]));
+                    ins.Parameters.AddWithValue("@dt", reader["CreatedAt"]?.ToString() ?? string.Empty);
+                    ins.ExecuteNonQuery();
+                }
+            }
+
+            using (var cmd = new SqliteCommand("SELECT Semester, AcademicYear, DayOfWeek, PeriodNo, StartTime, EndTime, ClassLevel, Room, SubjectCode, SubjectName, TeacherName, Classroom, CreatedAt FROM ClassTimetables", src))
+            using (var reader = cmd.ExecuteReader())
+            {
+                while (reader.Read())
+                {
+                    using var ins = new SqliteCommand("INSERT INTO ClassTimetables (Semester, AcademicYear, DayOfWeek, PeriodNo, StartTime, EndTime, ClassLevel, Room, SubjectCode, SubjectName, TeacherName, Classroom, CreatedAt) VALUES (@s,@y,@d,@p,@st,@et,@lv,@rm,@sc,@sn,@tn,@cr,@dt)", dst, transaction);
+                    ins.Parameters.AddWithValue("@s", reader["Semester"]?.ToString() ?? "1");
+                    ins.Parameters.AddWithValue("@y", reader["AcademicYear"]?.ToString() ?? string.Empty);
+                    ins.Parameters.AddWithValue("@d", Convert.ToInt32(reader["DayOfWeek"]));
+                    ins.Parameters.AddWithValue("@p", Convert.ToInt32(reader["PeriodNo"]));
+                    ins.Parameters.AddWithValue("@st", reader["StartTime"]?.ToString() ?? string.Empty);
+                    ins.Parameters.AddWithValue("@et", reader["EndTime"]?.ToString() ?? string.Empty);
+                    ins.Parameters.AddWithValue("@lv", reader["ClassLevel"]?.ToString() ?? string.Empty);
+                    ins.Parameters.AddWithValue("@rm", reader["Room"]?.ToString() ?? string.Empty);
+                    ins.Parameters.AddWithValue("@sc", reader["SubjectCode"]?.ToString() ?? string.Empty);
+                    ins.Parameters.AddWithValue("@sn", reader["SubjectName"]?.ToString() ?? string.Empty);
+                    ins.Parameters.AddWithValue("@tn", reader["TeacherName"]?.ToString() ?? string.Empty);
+                    ins.Parameters.AddWithValue("@cr", reader["Classroom"]?.ToString() ?? string.Empty);
+                    ins.Parameters.AddWithValue("@dt", reader["CreatedAt"]?.ToString() ?? string.Empty);
+                    ins.ExecuteNonQuery();
+                }
+            }
+
+            if (includeProjects)
+            {
+                string schedSql = projectId.HasValue
+                    ? "SELECT ProjectId, ExamDate, StartTime, EndTime, ClassLevel, SubjectCode, SubjectName, ExamRoom, ProctorName, Note, CreatedAt FROM ExamSchedules WHERE ProjectId = @pid OR ProjectId = 0"
+                    : "SELECT ProjectId, ExamDate, StartTime, EndTime, ClassLevel, SubjectCode, SubjectName, ExamRoom, ProctorName, Note, CreatedAt FROM ExamSchedules";
+                using var cmd = new SqliteCommand(schedSql, src);
+                if (projectId.HasValue) cmd.Parameters.AddWithValue("@pid", projectId.Value);
+                using var reader = cmd.ExecuteReader();
+                while (reader.Read())
+                {
+                    using var ins = new SqliteCommand("INSERT INTO ExamSchedules (ProjectId, ExamDate, StartTime, EndTime, ClassLevel, SubjectCode, SubjectName, ExamRoom, ProctorName, Note, CreatedAt) VALUES (@pid,@ed,@st,@et,@lv,@sc,@sn,@rm,@pr,@nt,@dt)", dst, transaction);
+                    ins.Parameters.AddWithValue("@pid", Convert.ToInt32(reader["ProjectId"]));
+                    ins.Parameters.AddWithValue("@ed", reader["ExamDate"]?.ToString() ?? string.Empty);
+                    ins.Parameters.AddWithValue("@st", reader["StartTime"]?.ToString() ?? string.Empty);
+                    ins.Parameters.AddWithValue("@et", reader["EndTime"]?.ToString() ?? string.Empty);
+                    ins.Parameters.AddWithValue("@lv", reader["ClassLevel"]?.ToString() ?? string.Empty);
+                    ins.Parameters.AddWithValue("@sc", reader["SubjectCode"]?.ToString() ?? string.Empty);
+                    ins.Parameters.AddWithValue("@sn", reader["SubjectName"]?.ToString() ?? string.Empty);
+                    ins.Parameters.AddWithValue("@rm", reader["ExamRoom"]?.ToString() ?? string.Empty);
+                    ins.Parameters.AddWithValue("@pr", reader["ProctorName"]?.ToString() ?? string.Empty);
+                    ins.Parameters.AddWithValue("@nt", reader["Note"]?.ToString() ?? string.Empty);
+                    ins.Parameters.AddWithValue("@dt", reader["CreatedAt"]?.ToString() ?? string.Empty);
+                    ins.ExecuteNonQuery();
+                }
+
+                // ส่งออกสถิติเวลาเรียนและเกรด ปพ.5 ที่ฝ่ายวิชาการอนุมัติแล้วเท่านั้น
+                using (var attCmd = new SqliteCommand("SELECT SubjectCode, ClassLevel, Room, AttendDate, PeriodNo, StudentId, Status, Note, UpdatedAt FROM AttendanceRecords", src))
+                using (var attReader = attCmd.ExecuteReader())
+                {
+                    while (attReader.Read())
+                    {
+                        using var ins = new SqliteCommand("INSERT INTO AttendanceRecords (SubjectCode, ClassLevel, Room, AttendDate, PeriodNo, StudentId, Status, Note, UpdatedAt) VALUES (@sc,@lv,@rm,@dt,@p,@sid,@st,@nt,@up)", dst, transaction);
+                        ins.Parameters.AddWithValue("@sc", attReader["SubjectCode"]?.ToString() ?? string.Empty);
+                        ins.Parameters.AddWithValue("@lv", attReader["ClassLevel"]?.ToString() ?? string.Empty);
+                        ins.Parameters.AddWithValue("@rm", attReader["Room"]?.ToString() ?? string.Empty);
+                        ins.Parameters.AddWithValue("@dt", attReader["AttendDate"]?.ToString() ?? string.Empty);
+                        ins.Parameters.AddWithValue("@p", Convert.ToInt32(attReader["PeriodNo"]));
+                        ins.Parameters.AddWithValue("@sid", attReader["StudentId"]?.ToString() ?? string.Empty);
+                        ins.Parameters.AddWithValue("@st", attReader["Status"]?.ToString() ?? "present");
+                        ins.Parameters.AddWithValue("@nt", attReader["Note"]?.ToString() ?? string.Empty);
+                        ins.Parameters.AddWithValue("@up", attReader["UpdatedAt"]?.ToString() ?? string.Empty);
+                        ins.ExecuteNonQuery();
+                    }
+                }
+
+                var pubStructIds = new HashSet<int>();
+                using (var gsCmd = new SqliteCommand("SELECT Id, Semester, AcademicYear, SubjectCode, SubjectName, ClassLevel, TeacherName, Credits, WCollect1, WMidterm, WCollect2, WFinal, LabelC1, LabelMid, LabelC2, LabelFin, IsPublished, UpdatedAt FROM GradeStructures WHERE IsPublished = 1", src))
+                using (var gsReader = gsCmd.ExecuteReader())
+                {
+                    while (gsReader.Read())
+                    {
+                        int sid = Convert.ToInt32(gsReader["Id"]);
+                        pubStructIds.Add(sid);
+                        using var ins = new SqliteCommand("INSERT INTO GradeStructures (Id, Semester, AcademicYear, SubjectCode, SubjectName, ClassLevel, TeacherName, Credits, WCollect1, WMidterm, WCollect2, WFinal, LabelC1, LabelMid, LabelC2, LabelFin, IsPublished, UpdatedAt) VALUES (@id,@s,@y,@sc,@sn,@lv,@tn,@cr,@w1,@wm,@w2,@wf,@l1,@lm,@l2,@lf,@pub,@up)", dst, transaction);
+                        ins.Parameters.AddWithValue("@id", sid);
+                        ins.Parameters.AddWithValue("@s", gsReader["Semester"]?.ToString() ?? "1");
+                        ins.Parameters.AddWithValue("@y", gsReader["AcademicYear"]?.ToString() ?? string.Empty);
+                        ins.Parameters.AddWithValue("@sc", gsReader["SubjectCode"]?.ToString() ?? string.Empty);
+                        ins.Parameters.AddWithValue("@sn", gsReader["SubjectName"]?.ToString() ?? string.Empty);
+                        ins.Parameters.AddWithValue("@lv", gsReader["ClassLevel"]?.ToString() ?? string.Empty);
+                        ins.Parameters.AddWithValue("@tn", gsReader["TeacherName"]?.ToString() ?? string.Empty);
+                        ins.Parameters.AddWithValue("@cr", Convert.ToDouble(gsReader["Credits"]));
+                        ins.Parameters.AddWithValue("@w1", Convert.ToDouble(gsReader["WCollect1"]));
+                        ins.Parameters.AddWithValue("@wm", Convert.ToDouble(gsReader["WMidterm"]));
+                        ins.Parameters.AddWithValue("@w2", Convert.ToDouble(gsReader["WCollect2"]));
+                        ins.Parameters.AddWithValue("@wf", Convert.ToDouble(gsReader["WFinal"]));
+                        ins.Parameters.AddWithValue("@l1", gsReader["LabelC1"]?.ToString() ?? "เก็บก่อนกลางภาค");
+                        ins.Parameters.AddWithValue("@lm", gsReader["LabelMid"]?.ToString() ?? "สอบกลางภาค");
+                        ins.Parameters.AddWithValue("@l2", gsReader["LabelC2"]?.ToString() ?? "เก็บหลังกลางภาค");
+                        ins.Parameters.AddWithValue("@lf", gsReader["LabelFin"]?.ToString() ?? "สอบปลายภาค");
+                        ins.Parameters.AddWithValue("@pub", 1);
+                        ins.Parameters.AddWithValue("@up", gsReader["UpdatedAt"]?.ToString() ?? string.Empty);
+                        ins.ExecuteNonQuery();
+                    }
+                }
+
+                if (pubStructIds.Count > 0)
+                {
+                    using var grCmd = new SqliteCommand("SELECT StructureId, StudentId, SCollect1, SMidterm, SCollect2, SFinal, TotalScore, GradeCode, SpecialStatus, Note, UpdatedAt FROM GradeRecords", src);
+                    using var grReader = grCmd.ExecuteReader();
+                    while (grReader.Read())
+                    {
+                        int stId = Convert.ToInt32(grReader["StructureId"]);
+                        if (!pubStructIds.Contains(stId)) continue;
+                        using var ins = new SqliteCommand("INSERT INTO GradeRecords (StructureId, StudentId, SCollect1, SMidterm, SCollect2, SFinal, TotalScore, GradeCode, SpecialStatus, Note, UpdatedAt) VALUES (@stid,@sid,@c1,@m,@c2,@f,@tot,@g,@sp,@nt,@up)", dst, transaction);
+                        ins.Parameters.AddWithValue("@stid", stId);
+                        ins.Parameters.AddWithValue("@sid", grReader["StudentId"]?.ToString() ?? string.Empty);
+                        ins.Parameters.AddWithValue("@c1", Convert.ToDouble(grReader["SCollect1"]));
+                        ins.Parameters.AddWithValue("@m", Convert.ToDouble(grReader["SMidterm"]));
+                        ins.Parameters.AddWithValue("@c2", Convert.ToDouble(grReader["SCollect2"]));
+                        ins.Parameters.AddWithValue("@f", Convert.ToDouble(grReader["SFinal"]));
+                        ins.Parameters.AddWithValue("@tot", Convert.ToDouble(grReader["TotalScore"]));
+                        ins.Parameters.AddWithValue("@g", grReader["GradeCode"]?.ToString() ?? "0");
+                        ins.Parameters.AddWithValue("@sp", grReader["SpecialStatus"]?.ToString() ?? string.Empty);
+                        ins.Parameters.AddWithValue("@nt", grReader["Note"]?.ToString() ?? string.Empty);
+                        ins.Parameters.AddWithValue("@up", grReader["UpdatedAt"]?.ToString() ?? string.Empty);
+                        ins.ExecuteNonQuery();
+                    }
                 }
             }
 

@@ -3,21 +3,21 @@ using System.IO;
 using System.Windows;
 using System.Windows.Media.Imaging;
 using Microsoft.Data.Sqlite;
+using StudentTest.Services;
 
 namespace StudentTest.Views
 {
     public partial class SchoolAdminDashboardWindow : Window
     {
-        private string _activeStdbPath;
+        private readonly string _activeStdbPath;
 
         public SchoolAdminDashboardWindow(string stdbPath)
         {
             InitializeComponent();
             _activeStdbPath = stdbPath;
+            SchoolDatabaseService.EnsureSchema(_activeStdbPath);
 
-            // ใช้ Path.GetFileName เพื่อดึงมาแค่ชื่อไฟล์ (เช่น 1111111111_โรงเรียนทดสอบ_STUDENTTEST.STDB)
-            string dbFileName = System.IO.Path.GetFileName(_activeStdbPath);
-
+            string dbFileName = Path.GetFileName(_activeStdbPath);
             TxtDbStatus.Text = $"ไฟล์ฐานข้อมูลที่ใช้งาน : {dbFileName}";
             TxtStatusBarPath.Text = $"ฐานข้อมูล : {_activeStdbPath}";
 
@@ -28,39 +28,27 @@ namespace StudentTest.Views
         {
             try
             {
-                using (var connection = new SqliteConnection($"Data Source={_activeStdbPath}"))
+                using var connection = new SqliteConnection($"Data Source={_activeStdbPath}");
+                connection.Open();
+                using var command = new SqliteCommand("SELECT SchoolId, SchoolName, SchoolLogo FROM MasterSchoolInfo LIMIT 1", connection);
+                using var reader = command.ExecuteReader();
+                if (reader.Read())
                 {
-                    connection.Open();
-                    string query = "SELECT SchoolId, SchoolName, SchoolLogo FROM MasterSchoolInfo LIMIT 1";
+                    TxtTopSchoolName.Text = reader["SchoolName"]?.ToString() ?? string.Empty;
+                    TxtTopSchoolId.Text = "กลุ่มบริหารงานวิชาการ";
 
-                    using (var command = new SqliteCommand(query, connection))
+                    if (reader["SchoolLogo"] != DBNull.Value)
                     {
-                        using (var reader = command.ExecuteReader())
+                        byte[] imageBytes = (byte[])reader["SchoolLogo"];
+                        if (imageBytes.Length > 0)
                         {
-                            if (reader.Read())
-                            {
-                                // เอาข้อความไปใส่ตรงมุมขวาบน
-                                TxtTopSchoolName.Text = reader["SchoolName"].ToString();
-                                TxtTopSchoolId.Text = "รหัสสถานศึกษา: " + reader["SchoolId"].ToString();
-
-                                // เอาโลโก้ไปใส่ที่มุมขวาบน
-                                if (reader["SchoolLogo"] != DBNull.Value)
-                                {
-                                    byte[] imageBytes = (byte[])reader["SchoolLogo"];
-                                    if (imageBytes.Length > 0)
-                                    {
-                                        using (var ms = new MemoryStream(imageBytes))
-                                        {
-                                            var bitmap = new BitmapImage();
-                                            bitmap.BeginInit();
-                                            bitmap.CacheOption = BitmapCacheOption.OnLoad;
-                                            bitmap.StreamSource = ms;
-                                            bitmap.EndInit();
-                                            ImgTopSchoolLogo.Source = bitmap;
-                                        }
-                                    }
-                                }
-                            }
+                            using var ms = new MemoryStream(imageBytes);
+                            var bitmap = new BitmapImage();
+                            bitmap.BeginInit();
+                            bitmap.CacheOption = BitmapCacheOption.OnLoad;
+                            bitmap.StreamSource = ms;
+                            bitmap.EndInit();
+                            ImgTopSchoolLogo.Source = bitmap;
                         }
                     }
                 }
@@ -71,77 +59,46 @@ namespace StudentTest.Views
             }
         }
 
-        // ==========================================
-        // ฟังก์ชันสลับกลับมา "หน้าแรก"
-        // ==========================================
+        private void ShowControl(string title, object content)
+        {
+            TxtTopBarTitle.Text = title;
+            ViewHome.Visibility = Visibility.Collapsed;
+            MainContentArea.Content = content;
+            MainContentArea.Visibility = Visibility.Visible;
+        }
+
         private void BtnMenuHome_Click(object sender, RoutedEventArgs e)
         {
-            TxtTopBarTitle.Text = "1. หน้าหลัก (ภาพรวม)";
-
-            // เคลียร์หน้าย่อยออก และซ่อนกรอบ
+            TxtTopBarTitle.Text = "หน้าหลัก (ภาพรวมฝ่ายวิชาการ)";
             MainContentArea.Content = null;
             MainContentArea.Visibility = Visibility.Collapsed;
-
-            // โชว์กรอบหน้าแรก (ต้อนรับ) กลับมา
             ViewHome.Visibility = Visibility.Visible;
         }
 
-        // ==========================================
-        // ฟังก์ชันสลับไปหน้า "จัดการข้อมูลพื้นฐาน"
-        // ==========================================
-        private void BtnMenuData_Click(object sender, RoutedEventArgs e)
+        private void BtnMenuData_Click(object sender, RoutedEventArgs e) => ShowControl("หมวด 1 · จัดการข้อมูลพื้นฐาน (รายวิชา / ครูผู้สอน / นักเรียน)", new ManageDataControl(_activeStdbPath));
+        private void BtnMenuAnnouncements_Click(object sender, RoutedEventArgs e) => ShowControl("หมวด 1 · จัดการประกาศข่าวสารของสถานศึกษา", new ManageAnnouncementsControl(_activeStdbPath, isTeacherMode: false));
+        private void BtnMenuTimetable_Click(object sender, RoutedEventArgs e) => ShowControl("หมวด 2 · จัดตารางสอน–ตารางเรียน (จ.–ศ. ตั้งเวลาคาบเรียนได้)", new ManageTimetableControl(_activeStdbPath));
+        private void BtnMenuExamSchedule_Click(object sender, RoutedEventArgs e) => ShowControl("หมวด 2 · จัดตารางสอบ ห้องสอบ และกรรมการคุมสอบ", new ManageExamScheduleControl(_activeStdbPath));
+        private void BtnMenuExam_Click(object sender, RoutedEventArgs e) => ShowControl("หมวด 3 · โครงการสอบและส่งออกไฟล์รายครู", new ManageExamProjectControl(_activeStdbPath));
+        private void BtnUpload_Click(object sender, RoutedEventArgs e) => ShowControl("หมวด 3 · รับผลสอบ/เวลาเรียน/เกรด และส่งออกรายงาน Excel", new SummaryAndUploadControl(_activeStdbPath));
+        private void BtnMenuWebExport_Click(object sender, RoutedEventArgs e) => ShowControl("หมวด 3 · ส่งออกฐานข้อมูลสำหรับเว็บ (.STDB ปลอดข้อมูลลับ)", new WebExportControl(_activeStdbPath));
+        private void BtnMenuGradeApproval_Click(object sender, RoutedEventArgs e) => ShowControl("หมวด 4 · ตรวจสอบและอนุมัติผลการเรียน ปพ.5", new AdminGradeApprovalControl(_activeStdbPath));
+        private void BtnMenuReports_Click(object sender, RoutedEventArgs e) => ShowControl("หมวด 4 · ศูนย์พิมพ์รายงานและเอกสารทะเบียนทางการ (A4)", new AdminReportsControl(_activeStdbPath));
+        private void BtnMenuPromotion_Click(object sender, RoutedEventArgs e) => ShowControl("หมวด 5 · เลื่อนชั้นปีการศึกษา / ปรับสถานะจบการศึกษา", new ManagePromotionAndBackupControl(_activeStdbPath, 0));
+        private void BtnMenuBackup_Click(object sender, RoutedEventArgs e) => ShowControl("หมวด 5 · สำรองและกู้คืนไฟล์ฐานข้อมูล (.STDB)", new ManagePromotionAndBackupControl(_activeStdbPath, 1));
+
+        private void BtnMenuGuide_Click(object sender, RoutedEventArgs e)
         {
-            TxtTopBarTitle.Text = "2. จัดการข้อมูลพื้นฐาน (รายวิชา, ครูผู้สอน, นักเรียน)";
-            ViewHome.Visibility = Visibility.Collapsed;
-
-            // ส่ง _activeStdbPath ไปให้ UserControl เพื่อให้มันรู้ว่าจะต่อ Database ไฟล์ไหน
-            MainContentArea.Content = new ManageDataControl(_activeStdbPath);
-            MainContentArea.Visibility = Visibility.Visible;
-        }
-
-        // ==========================================
-        // ฟังก์ชันสลับไปหน้า "สร้างโครงการสอบ"
-        // ==========================================
-        private void BtnMenuExam_Click(object sender, RoutedEventArgs e)
-        {
-            TxtTopBarTitle.Text = "3. โครงการสอบและส่งออกไฟล์รายครู";
-            ViewHome.Visibility = Visibility.Collapsed;
-
-            // เรียกใช้ UserControl ตัวใหม่แทน
-            MainContentArea.Content = new ManageExamProjectControl(_activeStdbPath);
-            MainContentArea.Visibility = Visibility.Visible;
-        }
-
-        // ==========================================
-        // ฟังก์ชันสลับไปหน้า "สรุปผลและอัปโหลดเว็บ"
-        // ==========================================
-        private void BtnUpload_Click(object sender, RoutedEventArgs e)
-        {
-            TxtTopBarTitle.Text = "4. รับผลสอบและส่งออกรายงาน Excel";
-
-            ViewHome.Visibility = Visibility.Collapsed;
-            MainContentArea.Content = new SummaryAndUploadControl(_activeStdbPath);
-            MainContentArea.Visibility = Visibility.Visible;
-        }
-
-        private void BtnMenuWebExport_Click(object sender, RoutedEventArgs e)
-        {
-            TxtTopBarTitle.Text = "5. ส่งออกฐานข้อมูลสำหรับเว็บ (ปลอดข้อมูลลับ)";
-
-            ViewHome.Visibility = Visibility.Collapsed;
-            MainContentArea.Content = new WebExportControl(_activeStdbPath);
-            MainContentArea.Visibility = Visibility.Visible;
+            var guide = new UserGuideWindow(0) { Owner = this };
+            guide.ShowDialog();
         }
 
         private void BtnMenuAbout_Click(object sender, RoutedEventArgs e)
         {
-            AboutWindow about = new AboutWindow { Owner = this };
+            var about = new AboutWindow { Owner = this };
             about.ShowDialog();
         }
 
-        private void BtnLogout_Click(object sender, RoutedEventArgs e)
-        {
-            this.Close();
-        }
+        private void BtnLogout_Click(object sender, RoutedEventArgs e) => Close();
     }
 }

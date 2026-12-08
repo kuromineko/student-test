@@ -1,0 +1,51 @@
+<UserControl x:Class="StudentTest.Views.TeacherTimetableControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             FontFamily="Tahoma">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Style="{StaticResource ObecCardBorder}" Padding="14,10" Margin="0,0,0,14">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Border Background="#DCFCE7" BorderBrush="#86EFAC" BorderThickness="1" CornerRadius="4" Padding="10,4" Margin="0,0,10,0" VerticalAlignment="Center">
+                        <TextBlock x:Name="TxtWeeklyCount" Text="รวม 0 คาบ/สัปดาห์" Foreground="#166534" FontWeight="Bold" FontSize="12.5"/>
+                    </Border>
+                    <Button Style="{StaticResource ObecPrimaryButton}" Height="32" Click="BtnPrint_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconPrint}"/>
+                            <TextBlock Text="พิมพ์ตารางสอน (A4 แนวนอน)" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="ภาคเรียน:" VerticalAlignment="Center" FontWeight="Bold" Margin="0,0,6,0"/>
+                    <TextBox x:Name="TxtSemester" Style="{StaticResource ObecTextBox}" Width="54" TextAlignment="Center" Margin="0,0,10,0"/>
+                    <TextBlock Text="ปีการศึกษา:" VerticalAlignment="Center" FontWeight="Bold" Margin="0,0,6,0"/>
+                    <TextBox x:Name="TxtYear" Style="{StaticResource ObecTextBox}" Width="74" TextAlignment="Center" Margin="0,0,10,0"/>
+                    <Button Content="แสดงตารางสอน" Style="{StaticResource ObecSecondaryButton}" Height="32" Click="BtnLoad_Click"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Border Grid.Row="1" Style="{StaticResource ObecCardBorder}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <Border Grid.Row="0" Background="{StaticResource ObecPanelHeaderBgBrush}" BorderBrush="{StaticResource ObecBorderBrush}" BorderThickness="0,0,0,1" Padding="14,9">
+                    <TextBlock x:Name="TxtGridHeader" Text="ตารางสอนประจำสัปดาห์ (จันทร์–ศุกร์)" FontWeight="Bold" FontSize="14" Foreground="{StaticResource ObecNavyBrush}"/>
+                </Border>
+                <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Padding="12">
+                    <Grid x:Name="TimetableGridHost"/>
+                </ScrollViewer>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>
+

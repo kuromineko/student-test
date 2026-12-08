@@ -9,6 +9,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using Microsoft.Data.Sqlite;
+using StudentTest.Services;
 
 namespace StudentTest.Views
 {
@@ -129,34 +130,34 @@ namespace StudentTest.Views
 
             FlowDocument setDoc = new FlowDocument
             {
-                PagePadding = new Thickness(50, 50, 50, 60),
+                PagePadding = new Thickness(44, 36, 44, 44),
                 PageWidth = 794,
                 PageHeight = 1123,
                 ColumnWidth = 794,
-                FontFamily = new FontFamily("Tahoma"),
-                FontSize = 14,
+                FontFamily = new FontFamily("TH SarabunPSK, TH Sarabun New, Sarabun, Tahoma"),
+                FontSize = 17,
                 Background = Brushes.White
             };
 
-            // 1. ส่วนหัวกระดาษ
+            var schoolHeader = AcademicHelper.GetSchoolHeaderInfo(_dbPath);
+
+            // เวลาพิมพ์ด้านขวาบน
+            setDoc.Blocks.Add(new Paragraph(new Run($"พิมพ์เมื่อ: {AcademicHelper.FormatThaiNowFull()}"))
+            {
+                FontSize = 13.5,
+                Foreground = Brushes.DimGray,
+                TextAlignment = TextAlignment.Right,
+                Margin = new Thickness(0, 0, 0, 4)
+            });
+
+            // 1. ส่วนหัวกระดาษ (ตราโรงเรียน + ชื่อโรงเรียนเท่านั้น สะอาดเป็นทางการ)
             if (_schoolLogo != null)
             {
-                Image logoImg = new Image { Source = _schoolLogo, Width = 80, Height = 80, Stretch = Stretch.Uniform };
+                Image logoImg = new Image { Source = _schoolLogo, Width = 64, Height = 64, Stretch = Stretch.Uniform };
                 Paragraph logoPara = new Paragraph(new InlineUIContainer(logoImg))
                 {
                     TextAlignment = TextAlignment.Center,
-                    Margin = new Thickness(0, 0, 0, 10)
-                };
-                setDoc.Blocks.Add(logoPara);
-            }
-            else
-            {
-                Paragraph logoPara = new Paragraph(new Run("LOGO"))
-                {
-                    FontSize = 24,
-                    Foreground = Brushes.Gray,
-                    TextAlignment = TextAlignment.Center,
-                    Margin = new Thickness(0, 0, 0, 10)
+                    Margin = new Thickness(0, 0, 0, 4)
                 };
                 setDoc.Blocks.Add(logoPara);
             }
@@ -164,12 +165,15 @@ namespace StudentTest.Views
             Paragraph headerPara = new Paragraph
             {
                 TextAlignment = TextAlignment.Center,
-                LineHeight = 25,
-                Margin = new Thickness(0, 0, 0, 20)
+                LineHeight = 26,
+                Margin = new Thickness(0, 0, 0, 14),
+                BorderBrush = new SolidColorBrush(Color.FromRgb(0x1B, 0x3B, 0x6F)),
+                BorderThickness = new Thickness(0, 0, 0, 2.5),
+                Padding = new Thickness(0, 0, 0, 8)
             };
-            headerPara.Inlines.Add(new Run($"{TxtSchoolName.Text}\n") { FontSize = 18, FontWeight = FontWeights.Bold });
-            headerPara.Inlines.Add(new Run($"{TxtExamName.Text}\n") { FontSize = 16, FontWeight = FontWeights.Bold });
-            headerPara.Inlines.Add(new Run($"รายวิชา: {_subject.SubjectName} ({_subject.SubjectCode})    ระดับชั้น: {_subject.ClassLevel}    คะแนนเต็ม: {_subject.TotalQuestions}") { FontSize = 14 });
+            headerPara.Inlines.Add(new Run($"{TxtSchoolName.Text}\n") { FontSize = 25, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(0x1B, 0x3B, 0x6F)) });
+            headerPara.Inlines.Add(new Run($"{TxtExamName.Text}\n") { FontSize = 20, FontWeight = FontWeights.Bold });
+            headerPara.Inlines.Add(new Run($"รายวิชา: {_subject.SubjectName} ({_subject.SubjectCode})    ระดับชั้น: {_subject.ClassLevel}    คะแนนเต็ม: {_subject.TotalQuestions}") { FontSize = 17 });
             setDoc.Blocks.Add(headerPara);
 
             // 2. ตารางคะแนน
@@ -224,35 +228,45 @@ namespace StudentTest.Views
             table.RowGroups.Add(dataGroup);
             setDoc.Blocks.Add(table);
 
-            // 2.5 สถิติสรุปผลการสอบ
+            // 2.5 สถิติสรุปผลการสอบ (พร้อม S.D. และอัตราผ่านเกณฑ์ 50%)
             var gradedList = _students.Where(s => s.IsGraded).ToList();
-            string statsLine = gradedList.Count > 0
-                ? $"สรุปผล: นักเรียนทั้งหมด {_students.Count} คน | เข้าสอบ {gradedList.Count} คน | ขาดสอบ {_students.Count - gradedList.Count} คน | สูงสุด {gradedList.Max(s => s.Score):0.##} | ต่ำสุด {gradedList.Min(s => s.Score):0.##} | เฉลี่ย {gradedList.Average(s => s.Score):0.00}"
-                : $"สรุปผล: นักเรียนทั้งหมด {_students.Count} คน | ยังไม่มีผลคะแนนที่บันทึก";
+            string statsLine;
+            if (gradedList.Count > 0)
+            {
+                double avg = gradedList.Average(s => s.Score);
+                double variance = gradedList.Sum(s => Math.Pow(s.Score - avg, 2)) / gradedList.Count;
+                double sd = Math.Sqrt(variance);
+                int passCnt = _subject.TotalQuestions > 0 ? gradedList.Count(s => (s.Score / _subject.TotalQuestions) >= 0.5) : 0;
+                double passPct = Math.Round((passCnt / (double)gradedList.Count) * 100.0, 1);
+                statsLine = $"สรุปผล: นักเรียนทั้งหมด {_students.Count} คน | เข้าสอบ {gradedList.Count} คน | ขาดสอบ {_students.Count - gradedList.Count} คน | สูงสุด {gradedList.Max(s => s.Score):0.##} | ต่ำสุด {gradedList.Min(s => s.Score):0.##} | เฉลี่ย {avg:0.00} (S.D. = {sd:0.00}) | ผ่านเกณฑ์ ≥50% : {passCnt} คน ({passPct:0.0}%)";
+            }
+            else
+            {
+                statsLine = $"สรุปผล: นักเรียนทั้งหมด {_students.Count} คน | ยังไม่มีผลคะแนนที่บันทึก";
+            }
 
             setDoc.Blocks.Add(new Paragraph(new Run(statsLine))
             {
-                FontSize = 12.5,
+                FontSize = 15.5,
                 FontWeight = FontWeights.Bold,
-                Margin = new Thickness(0, 14, 0, 0)
+                Margin = new Thickness(0, 12, 0, 0)
             });
 
-            // 3. ส่วนท้ายกระดาษ (ลายเซ็นครูผู้สอน)
-            Table signTable = new Table { Margin = new Thickness(0, 35, 0, 0) };
+            // 3. ส่วนท้ายกระดาษ (ลายเซ็นทางการ 3 ระดับ)
+            Table signTable = new Table { Margin = new Thickness(0, 26, 0, 0) };
             signTable.Columns.Add(new TableColumn { Width = new GridLength(1, GridUnitType.Star) });
-            signTable.Columns.Add(new TableColumn { Width = new GridLength(300) });
+            signTable.Columns.Add(new TableColumn { Width = new GridLength(1, GridUnitType.Star) });
+            signTable.Columns.Add(new TableColumn { Width = new GridLength(1, GridUnitType.Star) });
 
             TableRow signRow = new TableRow();
-            signRow.Cells.Add(new TableCell());
+            string tName = string.IsNullOrWhiteSpace(TxtTeacherName.Text) ? "........................................" : TxtTeacherName.Text.Trim();
+            string sName = string.IsNullOrWhiteSpace(schoolHeader.SignerName) ? "........................................" : schoolHeader.SignerName.Trim();
+            string dName = string.IsNullOrWhiteSpace(schoolHeader.DirectorName) ? "........................................" : schoolHeader.DirectorName.Trim();
 
-            Paragraph signText = new Paragraph { TextAlignment = TextAlignment.Center, LineHeight = 25 };
-            signText.Inlines.Add(new Run("ลงชื่อ........................................................................\n"));
+            signRow.Cells.Add(CreateSignCell(tName, "ครูผู้สอน / ผู้รายงานผล"));
+            signRow.Cells.Add(CreateSignCell(sName, schoolHeader.SignerTitle));
+            signRow.Cells.Add(CreateSignCell(dName, schoolHeader.DirectorTitle));
 
-            string tName = string.IsNullOrWhiteSpace(TxtTeacherName.Text) ? ".................................................." : TxtTeacherName.Text.Trim();
-            signText.Inlines.Add(new Run($"( {tName} )\n"));
-            signText.Inlines.Add(new Run("ครูผู้สอน / ผู้ประเมิน"));
-
-            signRow.Cells.Add(new TableCell(signText));
             TableRowGroup signGroup = new TableRowGroup();
             signGroup.Rows.Add(signRow);
             signTable.RowGroups.Add(signGroup);
@@ -287,6 +301,15 @@ namespace StudentTest.Views
             }
 
             DocViewer.Document = masterFixedDoc;
+        }
+
+        private static TableCell CreateSignCell(string personName, string roleTitle)
+        {
+            var p = new Paragraph { TextAlignment = TextAlignment.Center, FontSize = 15.5, LineHeight = 24, Margin = new Thickness(4, 8, 4, 0) };
+            p.Inlines.Add(new Run("ลงชื่อ .............................................\n"));
+            p.Inlines.Add(new Run($"( {personName} )\n") { FontWeight = FontWeights.Bold });
+            p.Inlines.Add(new Run(roleTitle));
+            return new TableCell(p);
         }
 
         private static TableCell CreateCell(string text, bool isHeader, TextAlignment alignment)

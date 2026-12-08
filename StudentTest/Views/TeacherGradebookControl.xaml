@@ -1,0 +1,145 @@
+<UserControl x:Class="StudentTest.Views.TeacherGradebookControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             FontFamily="Tahoma">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- แถบเลือกรายวิชา ห้อง ภาคเรียน + ปุ่มพิมพ์ ปพ.5 / Excel -->
+        <Border Grid.Row="0" Style="{StaticResource ObecCardBorder}" Padding="14,9" Margin="0,0,0,10">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Style="{StaticResource ObecPrimaryButton}" Height="32" Margin="0,0,6,0" Click="BtnPrintPp5_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconPrint}"/>
+                            <TextBlock Text="พิมพ์ ปพ.5 (A4)" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource ObecSuccessButton}" Height="32" Click="BtnExportExcel_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconExport}"/>
+                            <TextBlock Text="ส่งออก Excel" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+
+                <WrapPanel VerticalAlignment="Center">
+                    <TextBlock Text="วิชา:" VerticalAlignment="Center" FontWeight="Bold" Margin="0,0,5,0"/>
+                    <ComboBox x:Name="CmbSubject" Style="{StaticResource ObecComboBox}" Width="215" Margin="0,0,8,0" SelectionChanged="Filter_Changed"/>
+                    <TextBlock Text="ห้อง:" VerticalAlignment="Center" FontWeight="Bold" Margin="0,0,5,0"/>
+                    <ComboBox x:Name="CmbRoom" Style="{StaticResource ObecComboBox}" Width="84" Margin="0,0,8,0" SelectionChanged="Filter_Changed"/>
+                    <TextBlock Text="ภาคเรียน:" VerticalAlignment="Center" FontWeight="Bold" Margin="0,0,4,0"/>
+                    <TextBox x:Name="TxtSemester" Style="{StaticResource ObecTextBox}" Width="40" TextAlignment="Center" Margin="0,0,6,0"/>
+                    <TextBlock Text="ปี:" VerticalAlignment="Center" FontWeight="Bold" Margin="0,0,4,0"/>
+                    <TextBox x:Name="TxtYear" Style="{StaticResource ObecTextBox}" Width="60" TextAlignment="Center" Margin="0,0,6,0"/>
+                    <Button Content="โหลด" Style="{StaticResource ObecSecondaryButton}" Height="32" Click="BtnReloadTerm_Click"/>
+                </WrapPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- โครงสร้างสัดส่วนคะแนน 4 ช่องรวม 100 + หน่วยกิต -->
+        <Border Grid.Row="1" Style="{StaticResource ObecCardBorder}" Padding="14,9" Margin="0,0,0,10">
+            <WrapPanel VerticalAlignment="Center">
+                <TextBlock Text="หน่วยกิต:" VerticalAlignment="Center" FontWeight="Bold" FontSize="12" Margin="0,0,4,0"/>
+                <TextBox x:Name="TxtCredits" Style="{StaticResource ObecTextBox}" Width="48" Height="28" Text="1.0" TextAlignment="Center" Margin="0,0,10,0"/>
+
+                <TextBlock Text="เก็บ 1:" VerticalAlignment="Center" FontWeight="Bold" FontSize="12" Margin="0,0,4,0"/>
+                <TextBox x:Name="TxtW1" Style="{StaticResource ObecTextBox}" Width="46" Height="28" Text="20" TextAlignment="Center" Margin="0,0,8,0"/>
+
+                <TextBlock Text="กลางภาค:" VerticalAlignment="Center" FontWeight="Bold" FontSize="12" Margin="0,0,4,0"/>
+                <TextBox x:Name="TxtWMid" Style="{StaticResource ObecTextBox}" Width="46" Height="28" Text="20" TextAlignment="Center" Margin="0,0,8,0"/>
+
+                <TextBlock Text="เก็บ 2:" VerticalAlignment="Center" FontWeight="Bold" FontSize="12" Margin="0,0,4,0"/>
+                <TextBox x:Name="TxtW2" Style="{StaticResource ObecTextBox}" Width="46" Height="28" Text="30" TextAlignment="Center" Margin="0,0,8,0"/>
+
+                <TextBlock Text="ปลายภาค:" VerticalAlignment="Center" FontWeight="Bold" FontSize="12" Margin="0,0,4,0"/>
+                <TextBox x:Name="TxtWFin" Style="{StaticResource ObecTextBox}" Width="46" Height="28" Text="30" TextAlignment="Center" Margin="0,0,10,0"/>
+
+                <Button Content="บันทึกสัดส่วน (รวม 100)" Style="{StaticResource ObecSecondaryButton}" Height="28" FontSize="12" Margin="0,0,12,0" Click="BtnSaveStructure_Click"/>
+                <TextBlock x:Name="TxtPublishBadge" Text="สถานะ: รอฝ่ายวิชาการอนุมัติ" VerticalAlignment="Center" FontWeight="Bold" FontSize="12" Foreground="{StaticResource ObecWarningBrush}"/>
+            </WrapPanel>
+        </Border>
+
+        <!-- แถบดึงคะแนน OMR อัตโนมัติ & ปุ่มบันทึกเกรด -->
+        <Border Grid.Row="2" Style="{StaticResource ObecCardBorder}" Background="#F8FAFC" Padding="14,8" Margin="0,0,0,10">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Style="{StaticResource ObecSuccessButton}" Height="32" Padding="16,2" Click="BtnSaveGrades_Click">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconSave}"/>
+                        <TextBlock Text="บันทึกคะแนน &amp; เกรดทั้งหมด" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="ดึงคะแนน OMR เข้าช่อง:" VerticalAlignment="Center" FontWeight="Bold" FontSize="12" Margin="0,0,6,0"/>
+                    <ComboBox x:Name="CmbOmrTarget" Style="{StaticResource ObecComboBox}" Width="140" Height="30" Margin="0,0,8,0">
+                        <ComboBoxItem Content="สอบกลางภาค" Tag="mid" IsSelected="True"/>
+                        <ComboBoxItem Content="สอบปลายภาค" Tag="fin"/>
+                        <ComboBoxItem Content="เก็บก่อนกลางภาค" Tag="c1"/>
+                        <ComboBoxItem Content="เก็บหลังกลางภาค" Tag="c2"/>
+                    </ComboBox>
+                    <Button Style="{StaticResource ObecPurpleButton}" Height="30" FontSize="12" Click="BtnPullOmr_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconDownload}"/>
+                            <TextBlock Text="ดึงคะแนน OMR (ปรับสเกลอัตโนมัติ)" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- ตารางกรอกคะแนน 4 ช่อง + ตัดเกรดอัตโนมัติ -->
+        <Border Grid.Row="3" Style="{StaticResource ObecCardBorder}">
+            <DataGrid x:Name="DgGradebook" Style="{StaticResource ObecDataGrid}" IsReadOnly="False" BorderThickness="0" MinRowHeight="36" CellEditEnding="DgGradebook_CellEditEnding">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="ที่" Binding="{Binding Seq}" Width="40" IsReadOnly="True"/>
+                    <DataGridTextColumn Header="รหัส" Binding="{Binding StudentId}" Width="82" IsReadOnly="True"/>
+                    <DataGridTextColumn Header="ชื่อ - นามสกุล" Binding="{Binding StudentName}" Width="*" IsReadOnly="True"/>
+                    <DataGridTextColumn Header="ห้อง" Binding="{Binding Room}" Width="48" IsReadOnly="True"/>
+                    <DataGridTemplateColumn Header="เวลาเรียน" Width="88" IsReadOnly="True">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding AttendDisplay}" Foreground="{Binding AttendBrush}" FontWeight="Bold" FontSize="11.5" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn x:Name="ColC1" Header="เก็บ 1 (20)" Binding="{Binding SCollect1, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" Width="74"/>
+                    <DataGridTextColumn x:Name="ColMid" Header="กลางภาค (20)" Binding="{Binding SMidterm, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" Width="84"/>
+                    <DataGridTextColumn x:Name="ColC2" Header="เก็บ 2 (30)" Binding="{Binding SCollect2, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" Width="74"/>
+                    <DataGridTextColumn x:Name="ColFin" Header="ปลายภาค (30)" Binding="{Binding SFinal, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" Width="84"/>
+                    <DataGridTextColumn Header="รวม (100)" Binding="{Binding TotalDisplay}" Width="74" IsReadOnly="True"/>
+                    <DataGridTemplateColumn Header="เกรด" Width="64" IsReadOnly="True">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding GradeCode}" Foreground="{Binding GradeBrush}" FontWeight="Bold" FontSize="13.5" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Header="สถานะพิเศษ" Width="90">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <ComboBox SelectedValuePath="Tag" SelectedValue="{Binding SpecialStatus, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Height="26" Margin="2" FontSize="11.5" SelectionChanged="CmbSpecial_SelectionChanged">
+                                    <ComboBoxItem Content="ปกติ" Tag=""/>
+                                    <ComboBoxItem Content="ร" Tag="ร"/>
+                                    <ComboBoxItem Content="มส." Tag="มส."/>
+                                </ComboBox>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                </DataGrid.Columns>
+            </DataGrid>
+        </Border>
+
+        <!-- แถบสรุปการกระจายเกรด -->
+        <Border Grid.Row="4" Style="{StaticResource ObecCardBorder}" Background="#F1F5F9" Padding="14,8" Margin="0,10,0,0">
+            <TextBlock x:Name="TxtGradeDist" Text="สรุปการกระจายเกรด: -" FontWeight="Bold" FontSize="12.5" Foreground="{StaticResource ObecNavyBrush}" TextWrapping="Wrap"/>
+        </Border>
+    </Grid>
+</UserControl>
+

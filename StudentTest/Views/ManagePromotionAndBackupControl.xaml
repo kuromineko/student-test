@@ -1,0 +1,158 @@
+<UserControl x:Class="StudentTest.Views.ManagePromotionAndBackupControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             FontFamily="Tahoma">
+    <TabControl x:Name="MaintTabs" FontSize="13">
+        <!-- แท็บ 1: เลื่อนชั้นปีการศึกษา / จบการศึกษา -->
+        <TabItem Header="1. เลื่อนชั้นปีการศึกษา / จบชั้น (Academic Year Promotion)">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="10">
+                <StackPanel>
+                    <Border Background="#EFF6FF" BorderBrush="#93C5FD" BorderThickness="1" CornerRadius="4" Padding="12" Margin="0,0,0,12">
+                        <TextBlock TextWrapping="Wrap" FontSize="12.5" Foreground="{StaticResource ObecNavyBrush}" LineHeight="20"
+                                   Text="ความปลอดภัยก่อนเลื่อนชั้นปี: ระบบจะสำรองไฟล์ฐานข้อมูล .STDB เก็บไว้ในโฟลเดอร์ Backups อัตโนมัติก่อนเริ่มเลื่อนชั้นทุกครั้ง และประมวลผลแบบ Atomic ครั้งเดียวพร้อมกัน (ป้องกันการเลื่อนซ้ำ 2 ชั้น) โดยผลสอบและเกรด ปพ.5 ย้อนหลังของนักเรียนเดิมจะยังคงอยู่ครบถ้วน"/>
+                    </Border>
+
+                    <!-- ตั้งค่าปีการศึกษาและตารางกฎเลื่อนชั้น -->
+                    <Border Style="{StaticResource ObecCardBorder}" Margin="0,0,0,12">
+                        <StackPanel Margin="14,12">
+                            <DockPanel Margin="0,0,0,10">
+                                <Button DockPanel.Dock="Right" Content="รีเฟรชรายชั้นเรียน" Style="{StaticResource ObecSecondaryButton}" Height="30" FontSize="12" Click="BtnReloadPromo_Click"/>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="ปีการศึกษาที่สิ้นสุด (ระบุปีศิษย์เก่า):" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                    <TextBox x:Name="TxtPromoYear" Style="{StaticResource ObecTextBox}" Width="86" Height="30" TextAlignment="Center" FontWeight="Bold"/>
+                                </StackPanel>
+                            </DockPanel>
+
+                            <DataGrid x:Name="DgPromoRules" Style="{StaticResource ObecDataGrid}" IsReadOnly="False" MinHeight="180" MaxHeight="290" Margin="0,0,0,10" MinRowHeight="36">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="ระดับชั้นปัจจุบัน" Binding="{Binding CurrentLevel}" Width="165" IsReadOnly="True"/>
+                                    <DataGridTextColumn Header="จำนวนนักเรียน" Binding="{Binding CountDisplay}" Width="105" IsReadOnly="True"/>
+                                    <DataGridTemplateColumn Header="การดำเนินการ" Width="230">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <ComboBox SelectedValuePath="Tag" SelectedValue="{Binding ActionMode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Height="28" Margin="4,2" FontSize="12" SelectionChanged="CmbRuleMode_SelectionChanged">
+                                                    <ComboBoxItem Content="เลื่อนชั้นไปยังระดับใหม่" Tag="promote"/>
+                                                    <ComboBoxItem Content="จบการศึกษา (เก็บเป็นศิษย์เก่า)" Tag="graduate"/>
+                                                    <ComboBoxItem Content="คงชั้นเดิม (ไม่เปลี่ยนแปลง)" Tag="keep"/>
+                                                    <ComboBoxItem Content="ลบออกจากทะเบียนปัจจุบัน" Tag="delete"/>
+                                                </ComboBox>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTextColumn Header="ระดับชั้นปลายทาง / สถานะใหม่" Binding="{Binding TargetLevel, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+
+                            <TextBlock Text="รหัสนักเรียนที่ยกเว้นการเลื่อนชั้น / ซ้ำชั้น (ไม่บังคับ — คั่นด้วยเว้นวรรค เครื่องหมายจุลภาค หรือขึ้นบรรทัดใหม่)" FontSize="12" FontWeight="Bold" Margin="0,0,0,4"/>
+                            <TextBox x:Name="TxtExcludeIds" Style="{StaticResource ObecTextBox}" Height="52" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" Padding="8,6" Margin="0,0,0,12"/>
+
+                            <Button Style="{StaticResource ObecPrimaryButton}" Height="40" Width="340" HorizontalAlignment="Right" Click="BtnExecutePromotion_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource SvgIcon16}" Data="{StaticResource IconCheckCircle}"/>
+                                    <TextBlock Text="สำรองข้อมูลอัตโนมัติ &amp; ดำเนินการเลื่อนชั้นปี" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- ประวัติการเลื่อนชั้นปี -->
+                    <Border Style="{StaticResource ObecCardBorder}">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <Border Grid.Row="0" Background="{StaticResource ObecPanelHeaderBgBrush}" BorderBrush="{StaticResource ObecBorderBrush}" BorderThickness="0,0,0,1" Padding="14,8">
+                                <TextBlock Text="ประวัติการเลื่อนชั้นปีการศึกษาที่ผ่านมา" FontWeight="Bold" FontSize="13" Foreground="{StaticResource ObecNavyBrush}"/>
+                            </Border>
+                            <DataGrid x:Name="DgPromoLogs" Grid.Row="1" Style="{StaticResource ObecDataGrid}" BorderThickness="0" MinHeight="120" MaxHeight="200">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="วัน-เวลา" Binding="{Binding CreatedAt}" Width="140"/>
+                                    <DataGridTextColumn Header="ปีการศึกษา" Binding="{Binding AcademicYear}" Width="82"/>
+                                    <DataGridTextColumn Header="เลื่อนชั้น" Binding="{Binding MovedCount}" Width="72"/>
+                                    <DataGridTextColumn Header="จบชั้น" Binding="{Binding GraduatedCount}" Width="66"/>
+                                    <DataGridTextColumn Header="รายละเอียด" Binding="{Binding SummaryText}" Width="*"/>
+                                    <DataGridTextColumn Header="ไฟล์สำรองก่อนเลื่อน" Binding="{Binding BackupFile}" Width="210"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Grid>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+        </TabItem>
+
+        <!-- แท็บ 2: สำรองและกู้คืนไฟล์ฐานข้อมูล .STDB -->
+        <TabItem Header="2. สำรอง &amp; กู้คืนฐานข้อมูล (.STDB Backup &amp; Restore)">
+            <Grid Margin="10">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <Border Grid.Row="0" Style="{StaticResource ObecCardBorder}" Padding="16" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock x:Name="TxtDbBackupInfo" Text="ฐานข้อมูลหลัก: -" FontWeight="Bold" FontSize="13.5" Foreground="{StaticResource ObecNavyBrush}" Margin="0,0,0,6"/>
+                        <TextBlock x:Name="TxtBackupFolder" Text="โฟลเดอร์สำรองอัตโนมัติ: -" FontSize="12" Foreground="{StaticResource ObecTextMutedBrush}" Margin="0,0,0,14"/>
+
+                        <WrapPanel>
+                            <Button Style="{StaticResource ObecPrimaryButton}" Height="36" Margin="0,0,8,6" Click="BtnBackupToCustomFolder_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconSave}"/>
+                                    <TextBlock Text="สำรอง .STDB ลงไดรฟ์ / แฟลชไดรฟ์ที่เลือก" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource ObecSuccessButton}" Height="36" Margin="0,0,8,6" Click="BtnCreateLocalSnapshot_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconDatabase}"/>
+                                    <TextBlock Text="สร้าง Snapshot เก็บในโฟลเดอร์ Backups" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource ObecWarningButton}" Height="36" Margin="0,0,8,6" Click="BtnRestoreFromFile_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconUpload}"/>
+                                    <TextBlock Text="กู้คืนจากไฟล์ .STDB ภายนอก" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource ObecSecondaryButton}" Height="36" Margin="0,0,0,6" Click="BtnRefreshBackups_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconRefresh}"/>
+                                    <TextBlock Text="รีเฟรชรายการ" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                        </WrapPanel>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Row="1" Style="{StaticResource ObecCardBorder}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <Border Grid.Row="0" Background="{StaticResource ObecPanelHeaderBgBrush}" BorderBrush="{StaticResource ObecBorderBrush}" BorderThickness="0,0,0,1" Padding="14,8">
+                            <TextBlock Text="จุดสำรองข้อมูลในโฟลเดอร์ Backups (คลิกกู้คืนกลับไปยังช่วงเวลานั้นได้ทันที)" FontWeight="Bold" FontSize="13" Foreground="{StaticResource ObecNavyBrush}"/>
+                        </Border>
+                        <DataGrid x:Name="DgBackups" Grid.Row="1" Style="{StaticResource ObecDataGrid}" BorderThickness="0" MinRowHeight="40">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="ชื่อไฟล์สำรองข้อมูล" Binding="{Binding FileName}" Width="*"/>
+                                <DataGridTextColumn Header="ขนาด" Binding="{Binding SizeDisplay}" Width="96"/>
+                                <DataGridTextColumn Header="วัน-เวลาที่สำรอง" Binding="{Binding CreatedDisplay}" Width="165"/>
+                                <DataGridTemplateColumn Header="จัดการ" Width="195">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="2">
+                                                <Button Content="กู้คืนจุดนี้" Style="{StaticResource ObecWarningButton}" Height="28" Padding="10,2" FontSize="11.5" Margin="2" Click="BtnRestoreSnapshot_Click"/>
+                                                <Button Content="ลบ" Style="{StaticResource ObecDangerButton}" Height="28" Padding="10,2" FontSize="11.5" Margin="2" Click="BtnDeleteSnapshot_Click"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Grid>
+                </Border>
+            </Grid>
+        </TabItem>
+    </TabControl>
+</UserControl>
+

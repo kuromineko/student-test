@@ -23,6 +23,7 @@ namespace StudentTest.Views
         private readonly string _dbPath;
         private readonly string _teacherCode;
         private readonly string _teacherName;
+        private List<TeacherSubjectModel> _subjects = new();
 
         public TeacherDashboardWindow(string dbPath, string teacherCode, string teacherName)
         {
@@ -39,6 +40,7 @@ namespace StudentTest.Views
             SchoolDatabaseService.EnsureSchema(_dbPath);
             LoadSchoolInfo();
             LoadSubjects();
+            LoadLatestAdminNotice();
         }
 
         private void LoadSchoolInfo()
@@ -47,18 +49,14 @@ namespace StudentTest.Views
             {
                 using var connection = new SqliteConnection($"Data Source={_dbPath}");
                 connection.Open();
-                string query = "SELECT SchoolId, SchoolName, SchoolLogo FROM MasterSchoolInfo LIMIT 1";
-
-                using var command = new SqliteCommand(query, connection);
+                using var command = new SqliteCommand("SELECT SchoolId, SchoolName, SchoolLogo FROM MasterSchoolInfo LIMIT 1", connection);
                 using var reader = command.ExecuteReader();
                 if (reader.Read())
                 {
                     string schoolName = reader["SchoolName"]?.ToString() ?? string.Empty;
-                    string schoolId = reader["SchoolId"]?.ToString() ?? string.Empty;
-
                     TxtTopSchoolName.Text = schoolName;
-                    TxtTopSchoolId.Text = "รหัสสถานศึกษา : " + schoolId;
-                    TxtWelcomeSchoolName.Text = $"สถานศึกษา : {schoolName} ({schoolId})";
+                    TxtTopSchoolId.Text = $"ครูผู้สอน : {_teacherName}";
+                    TxtWelcomeSchoolName.Text = $"สถานศึกษา : {schoolName}";
 
                     if (reader["SchoolLogo"] != DBNull.Value)
                     {
@@ -79,15 +77,33 @@ namespace StudentTest.Views
             catch { }
         }
 
+        private void LoadLatestAdminNotice()
+        {
+            try
+            {
+                using var conn = new SqliteConnection($"Data Source={_dbPath}");
+                conn.Open();
+                using var cmd = new SqliteCommand("SELECT Title, Content FROM Announcements WHERE IsActive=1 AND AuthorRole='admin' AND TargetAudience IN ('all','teachers') ORDER BY IsPinned DESC, Id DESC LIMIT 1", conn);
+                using var r = cmd.ExecuteReader();
+                if (r.Read())
+                {
+                    string title = r["Title"]?.ToString() ?? "";
+                    string content = r["Content"]?.ToString() ?? "";
+                    TxtLatestNotice.Text = $"ประกาศจากฝ่ายวิชาการ: {title} — {content}";
+                    BannerAdminNotice.Visibility = Visibility.Visible;
+                }
+            }
+            catch { }
+        }
+
         private void LoadSubjects()
         {
             try
             {
-                List<TeacherSubjectModel> subjects = new List<TeacherSubjectModel>();
+                var subjects = new List<TeacherSubjectModel>();
                 using (var connection = new SqliteConnection($"Data Source={_dbPath}"))
                 {
                     connection.Open();
-
                     string query = @"
                         SELECT ProjectId, SubjectCode, SubjectName, ClassLevel, COALESCE(TotalQuestions, 0) AS TotalQuestions
                         FROM ExamSubjects
@@ -113,7 +129,6 @@ namespace StudentTest.Views
                         }
                     }
 
-                    // Fallback สำหรับไฟล์ .STDB ที่ถูก Export มาเฉพาะครูท่านเดียวจากเวอร์ชันเก่า
                     if (subjects.Count == 0)
                     {
                         using var teacherCountCmd = new SqliteCommand("SELECT COUNT(*) FROM Teachers", connection);
@@ -137,10 +152,11 @@ namespace StudentTest.Views
                     }
                 }
 
-                DgTeacherSubjects.ItemsSource = subjects;
-                TxtWelcomeSubjectCount.Text = $"รายวิชาที่รับผิดชอบในไฟล์นี้ : {subjects.Count} รายวิชา";
+                _subjects = subjects;
+                DgTeacherSubjects.ItemsSource = _subjects;
+                TxtWelcomeSubjectCount.Text = $"รายวิชาที่รับผิดชอบในไฟล์นี้ : {_subjects.Count} รายวิชา";
 
-                if (subjects.Count > 0)
+                if (_subjects.Count > 0)
                 {
                     DgTeacherSubjects.SelectedIndex = 0;
                 }
@@ -149,6 +165,15 @@ namespace StudentTest.Views
             {
                 MessageBox.Show("ไม่สามารถโหลดรายวิชาได้: " + ex.Message, "ข้อผิดพลาด", MessageBoxButton.OK, MessageBoxImage.Error);
             }
+        }
+
+        private void ShowTeacherControl(string title, object content)
+        {
+            TxtTopBarTitle.Text = title;
+            ViewHome.Visibility = Visibility.Collapsed;
+            ViewSubjects.Visibility = Visibility.Collapsed;
+            TeacherContentArea.Content = content;
+            TeacherContentArea.Visibility = Visibility.Visible;
         }
 
         private void DgTeacherSubjects_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -169,97 +194,87 @@ namespace StudentTest.Views
             {
                 return selected;
             }
-            MessageBox.Show("กรุณาคลิกเลือกรายวิชาในตารางก่อนครับ", "แจ้งเตือน", MessageBoxButton.OK, MessageBoxImage.Warning);
+            if (_subjects.Count > 0)
+            {
+                DgTeacherSubjects.SelectedIndex = 0;
+                return _subjects[0];
+            }
+            MessageBox.Show("ยังไม่มีรายวิชาที่ได้รับมอบหมายในไฟล์นี้ครับ", "แจ้งเตือน", MessageBoxButton.OK, MessageBoxImage.Warning);
             return null;
         }
 
-        private void OpenManageQuestions(TeacherSubjectModel selectedSubject)
-        {
-            QuestionManagerWindow manager = new QuestionManagerWindow(_dbPath, selectedSubject) { Owner = this };
-            manager.ShowDialog();
-        }
+        private void OpenManageQuestions(TeacherSubjectModel selectedSubject) => new QuestionManagerWindow(_dbPath, selectedSubject) { Owner = this }.ShowDialog();
 
         private void OpenQuestionPaper(TeacherSubjectModel selectedSubject)
         {
             string schoolName = TxtTopSchoolName.Text;
             string teacherName = string.IsNullOrWhiteSpace(_teacherName) ? "ไม่ระบุ" : _teacherName;
-            QuestionPaperGeneratorWindow generator = new QuestionPaperGeneratorWindow(_dbPath, selectedSubject, schoolName, ImgTopSchoolLogo.Source, teacherName) { Owner = this };
-            generator.ShowDialog();
+            new QuestionPaperGeneratorWindow(_dbPath, selectedSubject, schoolName, ImgTopSchoolLogo.Source, teacherName) { Owner = this }.ShowDialog();
         }
 
         private void OpenAnswerSheet(TeacherSubjectModel selectedSubject)
         {
             string schoolName = TxtTopSchoolName.Text;
             string teacherName = string.IsNullOrWhiteSpace(_teacherName) ? "ไม่ระบุ" : _teacherName;
-            AnswerSheetGeneratorWindow generator = new AnswerSheetGeneratorWindow(_dbPath, selectedSubject, schoolName, teacherName) { Owner = this };
-            generator.ShowDialog();
+            new AnswerSheetGeneratorWindow(_dbPath, selectedSubject, schoolName, teacherName) { Owner = this }.ShowDialog();
         }
 
         private void OpenGradeExam(TeacherSubjectModel selectedSubject)
         {
             string schoolName = TxtTopSchoolName.Text;
             string teacherName = string.IsNullOrWhiteSpace(_teacherName) ? "ไม่ระบุ" : _teacherName;
-            TeacherGradingWindow gradingWindow = new TeacherGradingWindow(_dbPath, selectedSubject, schoolName, ImgTopSchoolLogo.Source, teacherName) { Owner = this };
-            gradingWindow.ShowDialog();
+            new TeacherGradingWindow(_dbPath, selectedSubject, schoolName, ImgTopSchoolLogo.Source, teacherName) { Owner = this }.ShowDialog();
         }
+
+        private void OpenRosterPrint(TeacherSubjectModel selectedSubject)
+        {
+            new TeacherRosterPrintWindow(_dbPath, selectedSubject, _teacherName) { Owner = this }.ShowDialog();
+        }
+
+        private void OpenAttendance(TeacherSubjectModel? subj = null) => ShowTeacherControl("หมวด 1 · เช็คชื่อและบันทึกเวลาเรียน (แจ้งเตือน <80% เสี่ยง มส.)", new TeacherAttendanceControl(_dbPath, _teacherCode, _teacherName, _subjects, subj));
+        private void OpenGradebook(TeacherSubjectModel? subj = null) => ShowTeacherControl("หมวด 2 · สมุดเก็บคะแนน & ตัดเกรดอัตโนมัติ (ปพ.5)", new TeacherGradebookControl(_dbPath, _teacherCode, _teacherName, _subjects, subj));
 
         private void BtnMenuHome_Click(object sender, RoutedEventArgs e)
         {
-            TxtTopBarTitle.Text = "1. ข้อมูลครูผู้สอน (หน้าแรก)";
-            ViewHome.Visibility = Visibility.Visible;
+            TxtTopBarTitle.Text = "หมวด 4 · ข้อมูลส่วนตัวครูผู้สอน";
+            TeacherContentArea.Content = null;
+            TeacherContentArea.Visibility = Visibility.Collapsed;
             ViewSubjects.Visibility = Visibility.Collapsed;
+            ViewHome.Visibility = Visibility.Visible;
         }
 
         private void BtnMenuSubjects_Click(object sender, RoutedEventArgs e)
         {
-            TxtTopBarTitle.Text = "2. รายวิชาที่รับผิดชอบ";
+            TxtTopBarTitle.Text = "หมวด 1 · รายวิชาที่รับผิดชอบ (หน้าหลักครูผู้สอน)";
+            TeacherContentArea.Content = null;
+            TeacherContentArea.Visibility = Visibility.Collapsed;
             ViewHome.Visibility = Visibility.Collapsed;
             ViewSubjects.Visibility = Visibility.Visible;
         }
 
-        private void BtnTopManageQuestions_Click(object sender, RoutedEventArgs e)
-        {
-            if (GetSelectedSubjectOrWarn() is TeacherSubjectModel s) OpenManageQuestions(s);
-        }
+        private void BtnMenuTimetable_Click(object sender, RoutedEventArgs e) => ShowTeacherControl("หมวด 1 · ตารางสอนของฉัน (จันทร์–ศุกร์)", new TeacherTimetableControl(_dbPath, _teacherCode, _teacherName));
+        private void BtnMenuAttendance_Click(object sender, RoutedEventArgs e) => OpenAttendance(DgTeacherSubjects.SelectedItem as TeacherSubjectModel);
+        private void BtnMenuAnnouncements_Click(object sender, RoutedEventArgs e) => ShowTeacherControl("หมวด 1 · ประกาศข่าวสารถึงนักเรียน", new ManageAnnouncementsControl(_dbPath, isTeacherMode: true, _teacherCode, _teacherName));
+        private void BtnMenuGradebook_Click(object sender, RoutedEventArgs e) => OpenGradebook(DgTeacherSubjects.SelectedItem as TeacherSubjectModel);
 
-        private void BtnTopCreateQuestionPaper_Click(object sender, RoutedEventArgs e)
-        {
-            if (GetSelectedSubjectOrWarn() is TeacherSubjectModel s) OpenQuestionPaper(s);
-        }
+        private void BtnMenuGuide_Click(object sender, RoutedEventArgs e) => new UserGuideWindow(1) { Owner = this }.ShowDialog();
 
-        private void BtnTopCreateAnswerSheet_Click(object sender, RoutedEventArgs e)
-        {
-            if (GetSelectedSubjectOrWarn() is TeacherSubjectModel s) OpenAnswerSheet(s);
-        }
+        private void BtnQuickAttendance_Click(object sender, RoutedEventArgs e) => OpenAttendance(DgTeacherSubjects.SelectedItem as TeacherSubjectModel);
+        private void BtnQuickGradebook_Click(object sender, RoutedEventArgs e) => OpenGradebook(DgTeacherSubjects.SelectedItem as TeacherSubjectModel);
+        private void BtnTopManageQuestions_Click(object sender, RoutedEventArgs e) { if (GetSelectedSubjectOrWarn() is TeacherSubjectModel s) OpenManageQuestions(s); }
+        private void BtnTopCreateQuestionPaper_Click(object sender, RoutedEventArgs e) { if (GetSelectedSubjectOrWarn() is TeacherSubjectModel s) OpenQuestionPaper(s); }
+        private void BtnTopCreateAnswerSheet_Click(object sender, RoutedEventArgs e) { if (GetSelectedSubjectOrWarn() is TeacherSubjectModel s) OpenAnswerSheet(s); }
+        private void BtnTopGradeExam_Click(object sender, RoutedEventArgs e) { if (GetSelectedSubjectOrWarn() is TeacherSubjectModel s) OpenGradeExam(s); }
+        private void BtnTopRosterPrint_Click(object sender, RoutedEventArgs e) { if (GetSelectedSubjectOrWarn() is TeacherSubjectModel s) OpenRosterPrint(s); }
 
-        private void BtnTopGradeExam_Click(object sender, RoutedEventArgs e)
-        {
-            if (GetSelectedSubjectOrWarn() is TeacherSubjectModel s) OpenGradeExam(s);
-        }
+        private void BtnRowAttendance_Click(object sender, RoutedEventArgs e) { if (sender is Button b && b.DataContext is TeacherSubjectModel s) OpenAttendance(s); }
+        private void BtnRowGradebook_Click(object sender, RoutedEventArgs e) { if (sender is Button b && b.DataContext is TeacherSubjectModel s) OpenGradebook(s); }
+        private void BtnManageQuestions_Click(object sender, RoutedEventArgs e) { if (sender is Button b && b.DataContext is TeacherSubjectModel s) OpenManageQuestions(s); }
+        private void BtnCreateQuestionPaper_Click(object sender, RoutedEventArgs e) { if (sender is Button b && b.DataContext is TeacherSubjectModel s) OpenQuestionPaper(s); }
+        private void BtnCreateAnswerSheet_Click(object sender, RoutedEventArgs e) { if (sender is Button b && b.DataContext is TeacherSubjectModel s) OpenAnswerSheet(s); }
+        private void BtnGradeExam_Click(object sender, RoutedEventArgs e) { if (sender is Button b && b.DataContext is TeacherSubjectModel s) OpenGradeExam(s); }
+        private void BtnRowRoster_Click(object sender, RoutedEventArgs e) { if (sender is Button b && b.DataContext is TeacherSubjectModel s) OpenRosterPrint(s); }
 
-        private void BtnCreateAnswerSheet_Click(object sender, RoutedEventArgs e)
-        {
-            if (sender is Button btn && btn.DataContext is TeacherSubjectModel s) OpenAnswerSheet(s);
-        }
-
-        private void BtnGradeExam_Click(object sender, RoutedEventArgs e)
-        {
-            if (sender is Button btn && btn.DataContext is TeacherSubjectModel s) OpenGradeExam(s);
-        }
-
-        private void BtnCreateQuestionPaper_Click(object sender, RoutedEventArgs e)
-        {
-            if (sender is Button btn && btn.DataContext is TeacherSubjectModel s) OpenQuestionPaper(s);
-        }
-
-        private void BtnManageQuestions_Click(object sender, RoutedEventArgs e)
-        {
-            if (sender is Button btn && btn.DataContext is TeacherSubjectModel s) OpenManageQuestions(s);
-        }
-
-        private void BtnLogout_Click(object sender, RoutedEventArgs e)
-        {
-            this.Close();
-        }
+        private void BtnLogout_Click(object sender, RoutedEventArgs e) => Close();
     }
 }

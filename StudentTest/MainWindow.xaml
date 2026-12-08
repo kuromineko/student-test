@@ -45,10 +45,10 @@
             </DockPanel>
         </Border>
 
-        <!-- พื้นที่ควบคุมหลักแบบ BookMark 2551 (แบ่ง 2 หมวดชัดเจน) -->
+        <!-- พื้นที่ควบคุมหลักแบบมาตรฐานสถานศึกษา (แบ่ง 2 หมวดชัดเจน) -->
         <StackPanel Grid.Row="1" Margin="24,20" VerticalAlignment="Center">
 
-            <!-- ส่วนที่ 1: เชื่อมต่อ / สร้างฐานข้อมูล (สไตล์แถบ Path ของ BookMark) -->
+            <!-- ส่วนที่ 1: เชื่อมต่อ / สร้างฐานข้อมูล -->
             <Border Style="{StaticResource ObecCardBorder}" Margin="0,0,0,18">
                 <Grid>
                     <Grid.RowDefinitions>

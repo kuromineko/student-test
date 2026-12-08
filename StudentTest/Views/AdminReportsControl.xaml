@@ -1,0 +1,200 @@
+<UserControl x:Class="StudentTest.Views.AdminReportsControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             FontFamily="Tahoma">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel>
+            <!-- ตั้งค่าชื่อผู้ลงนามบนเอกสารราชการ A4 -->
+            <Border Style="{StaticResource ObecCardBorder}" Margin="0,0,0,14">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <Border Grid.Row="0" Background="{StaticResource ObecPanelHeaderBgBrush}" BorderBrush="{StaticResource ObecBorderBrush}" BorderThickness="0,0,0,1" Padding="14,8">
+                        <TextBlock Text="ตั้งค่าผู้ลงนามในเอกสารราชการ A4 (แสดงอัตโนมัติใน ปพ.5, ตารางเรียน, ตารางสอบ และรายงานทุกฉบับ)" FontWeight="Bold" FontSize="13.5" Foreground="{StaticResource ObecNavyBrush}"/>
+                    </Border>
+                    <Grid Grid.Row="1" Margin="14,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="8"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="8"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="8"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="8"/>
+                            <ColumnDefinition Width="125"/>
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="ชื่อหัวหน้ากลุ่มบริหารงานวิชาการ" FontSize="11.5" FontWeight="Bold" Margin="0,0,0,3"/>
+                            <TextBox x:Name="TxtSignerName" Style="{StaticResource ObecTextBox}"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="ตำแหน่ง (วิชาการ)" FontSize="11.5" FontWeight="Bold" Margin="0,0,0,3"/>
+                            <TextBox x:Name="TxtSignerTitle" Style="{StaticResource ObecTextBox}"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="4">
+                            <TextBlock Text="ชื่อผู้อำนวยการสถานศึกษา" FontSize="11.5" FontWeight="Bold" Margin="0,0,0,3"/>
+                            <TextBox x:Name="TxtDirectorName" Style="{StaticResource ObecTextBox}"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="6">
+                            <TextBlock Text="ตำแหน่ง (ผู้อำนวยการ)" FontSize="11.5" FontWeight="Bold" Margin="0,0,0,3"/>
+                            <TextBox x:Name="TxtDirectorTitle" Style="{StaticResource ObecTextBox}"/>
+                        </StackPanel>
+                        <Button Grid.Column="8" Style="{StaticResource ObecSuccessButton}" VerticalAlignment="Bottom" Click="BtnSaveSigners_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconSave}"/>
+                                <TextBlock Text="บันทึกผู้ลงนาม" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <!-- การ์ดพิมพ์เอกสาร 6 หมวด -->
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="12"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="12"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="12"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <!-- 1. รายงานสรุปภาพรวมโครงการสอบ -->
+                <Border Grid.Row="0" Grid.Column="0" Style="{StaticResource ObecCardBorder}" Padding="16">
+                    <StackPanel>
+                        <TextBlock Text="1. รายงานสรุปผลสัมฤทธิ์ภาพรวมโครงการสอบ (A4)" FontWeight="Bold" FontSize="14" Foreground="{StaticResource ObecNavyBrush}" Margin="0,0,0,6"/>
+                        <TextBlock Text="สรุปจำนวนผู้เข้าสอบ ค่าเฉลี่ย คะแนนสูงสุด/ต่ำสุด และอัตราผ่านเกณฑ์ทุกรายวิชาในโครงการ" FontSize="12" Foreground="{StaticResource ObecTextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                        <ComboBox x:Name="CmbProjectSummary" Style="{StaticResource ObecComboBox}" Margin="0,0,0,10"/>
+                        <Button Style="{StaticResource ObecPrimaryButton}" Click="BtnPrintProjectSummary_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconPrint}"/>
+                                <TextBlock Text="พิมพ์รายงานภาพรวมโครงการ (A4)" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Border>
+
+                <!-- 2. ประกาศตารางกำหนดการสอบ -->
+                <Border Grid.Row="0" Grid.Column="2" Style="{StaticResource ObecCardBorder}" Padding="16">
+                    <StackPanel>
+                        <TextBlock Text="2. ประกาศตารางกำหนดการสอบ (A4)" FontWeight="Bold" FontSize="14" Foreground="{StaticResource ObecNavyBrush}" Margin="0,0,0,6"/>
+                        <TextBlock Text="พิมพ์ตารางวัน เวลา รายวิชา ห้องสอบ และกรรมการคุมสอบแยกตามระดับชั้นหรือทุกระดับชั้น" FontSize="12" Foreground="{StaticResource ObecTextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="8"/>
+                                <ColumnDefinition Width="120"/>
+                            </Grid.ColumnDefinitions>
+                            <ComboBox x:Name="CmbScheduleProject" Grid.Column="0" Style="{StaticResource ObecComboBox}"/>
+                            <ComboBox x:Name="CmbScheduleLevel" Grid.Column="2" Style="{StaticResource ObecComboBox}"/>
+                        </Grid>
+                        <Button Style="{StaticResource ObecPrimaryButton}" Click="BtnPrintExamSchedule_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconPrint}"/>
+                                <TextBlock Text="พิมพ์ประกาศตารางสอบ (A4)" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Border>
+
+                <!-- 3. บัญชีรายชื่อนักเรียน / ใบเซ็นชื่อเข้าสอบ / ใบกรอกคะแนน -->
+                <Border Grid.Row="2" Grid.Column="0" Style="{StaticResource ObecCardBorder}" Padding="16">
+                    <StackPanel>
+                        <TextBlock Text="3. บัญชีรายชื่อนักเรียน / ใบเซ็นชื่อเข้าสอบ / กรอกคะแนน" FontWeight="Bold" FontSize="14" Foreground="{StaticResource ObecNavyBrush}" Margin="0,0,0,6"/>
+                        <TextBlock Text="เลือกพิมพ์รายชื่อนักเรียนแยกชั้น/ห้องในรูปแบบต่าง ๆ สำหรับห้องสอบหรือแจกครูผู้สอน" FontSize="12" Foreground="{StaticResource ObecTextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="8"/>
+                                <ColumnDefinition Width="90"/>
+                            </Grid.ColumnDefinitions>
+                            <ComboBox x:Name="CmbStuLevel" Grid.Column="0" Style="{StaticResource ObecComboBox}"/>
+                            <TextBox x:Name="TxtStuRoom" Grid.Column="2" Style="{StaticResource ObecTextBox}" ToolTip="เว้นว่าง = ทุกห้อง"/>
+                        </Grid>
+                        <ComboBox x:Name="CmbStuFormat" Style="{StaticResource ObecComboBox}" Margin="0,0,0,10">
+                            <ComboBoxItem Content="ใบเซ็นชื่อผู้เข้าสอบและเลขที่นั่งสอบ" Tag="examsign" IsSelected="True"/>
+                            <ComboBoxItem Content="ใบรายชื่อ + ช่องกรอกคะแนน 5 ช่อง" Tag="score5"/>
+                            <ComboBoxItem Content="ใบรายชื่อ + ช่องกรอกคะแนน 10 ช่อง (แนวนอน)" Tag="score10"/>
+                            <ComboBoxItem Content="ใบเช็คชื่อเวลาเรียน 15 ช่อง (แนวนอน)" Tag="attend15"/>
+                            <ComboBoxItem Content="บัญชีรายชื่อนักเรียนทั่วไป" Tag="basic"/>
+                        </ComboBox>
+                        <Button Style="{StaticResource ObecPrimaryButton}" Click="BtnPrintStudentRoster_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconPrint}"/>
+                                <TextBlock Text="พิมพ์บัญชีรายชื่อนักเรียน (A4)" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Border>
+
+                <!-- 4. บัญชีรายชื่อครูผู้สอน / ใบรับ-ส่งซองข้อสอบ -->
+                <Border Grid.Row="2" Grid.Column="2" Style="{StaticResource ObecCardBorder}" Padding="16">
+                    <StackPanel>
+                        <TextBlock Text="4. บัญชีรายชื่อครูผู้สอน / ใบรับ–ส่งซองข้อสอบ (A4)" FontWeight="Bold" FontSize="14" Foreground="{StaticResource ObecNavyBrush}" Margin="0,0,0,6"/>
+                        <TextBlock Text="พิมพ์ทะเบียนรายชื่อครูทั้งหมด หรือใช้เป็นใบลงนามรับ–ส่งซองข้อสอบและกระดาษคำตอบที่ห้องวิชาการ" FontSize="12" Foreground="{StaticResource ObecTextMutedBrush}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                        <ComboBox x:Name="CmbTeacherFormat" Style="{StaticResource ObecComboBox}" Margin="0,0,0,10">
+                            <ComboBoxItem Content="ใบลงนามรับ–ส่งซองข้อสอบและกระดาษคำตอบ" Tag="handover" IsSelected="True"/>
+                            <ComboBoxItem Content="บัญชีรายชื่อครูผู้สอนและเวลาเข้า–ออก" Tag="roster"/>
+                        </ComboBox>
+                        <Button Style="{StaticResource ObecPrimaryButton}" Click="BtnPrintTeacherRoster_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconPrint}"/>
+                                <TextBlock Text="พิมพ์เอกสารทะเบียนครู (A4)" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Border>
+
+                <!-- 5. ป้ายติดหน้าห้องสอบ (Door Sign A4) -->
+                <Border Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="3" Style="{StaticResource ObecCardBorder}" Padding="16">
+                    <StackPanel>
+                        <TextBlock Text="5. ป้ายติดหน้าห้องสอบขนาดใหญ่ (Exam Room Door Sign A4)" FontWeight="Bold" FontSize="14" Foreground="{StaticResource ObecNavyBrush}" Margin="0,0,0,8"/>
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="8"/>
+                                <ColumnDefinition Width="160"/>
+                                <ColumnDefinition Width="8"/>
+                                <ColumnDefinition Width="160"/>
+                                <ColumnDefinition Width="8"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="ชื่อการสอบ" FontSize="11.5" FontWeight="Bold" Margin="0,0,0,3"/>
+                                <TextBox x:Name="TxtDoorExamTitle" Style="{StaticResource ObecTextBox}" Text="การสอบวัดผลกลางภาคเรียน"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="หมายเลขห้องสอบ" FontSize="11.5" FontWeight="Bold" Margin="0,0,0,3"/>
+                                <TextBox x:Name="TxtDoorRoom" Style="{StaticResource ObecTextBox}" Text="ห้องสอบที่ 1"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="4">
+                                <TextBlock Text="ระดับชั้น / ห้อง" FontSize="11.5" FontWeight="Bold" Margin="0,0,0,3"/>
+                                <TextBox x:Name="TxtDoorClass" Style="{StaticResource ObecTextBox}" Text="ม.4/1"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="6">
+                                <TextBlock Text="ช่วงรหัสนักเรียน / เลขที่นั่งสอบ" FontSize="11.5" FontWeight="Bold" Margin="0,0,0,3"/>
+                                <TextBox x:Name="TxtDoorSeats" Style="{StaticResource ObecTextBox}" Text="เลขที่ 1 – 40"/>
+                            </StackPanel>
+                        </Grid>
+                        <Button Style="{StaticResource ObecWarningButton}" Width="260" HorizontalAlignment="Left" Click="BtnPrintDoorSign_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconPrint}"/>
+                                <TextBlock Text="พิมพ์ป้ายติดหน้าห้องสอบ (A4)" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
+

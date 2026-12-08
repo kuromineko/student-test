@@ -1,0 +1,39 @@
+<Window x:Class="StudentTest.Views.PrintPreviewWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="ตัวอย่างเอกสารก่อนพิมพ์ (A4) - StudentTest"
+        Height="820" Width="1040"
+        WindowStartupLocation="CenterOwner"
+        Background="#DCE3EC"
+        FontFamily="Tahoma">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="54"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Background="{StaticResource ObecNavyBrush}" BorderBrush="{StaticResource ObecGoldBrush}" BorderThickness="0,0,0,3" Padding="16,0">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource ObecWarningButton}" Height="34" Padding="14,4" Margin="0,0,8,0" Click="BtnPrint_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource SvgIcon16}" Data="{StaticResource IconPrint}"/>
+                            <TextBlock Text="สั่งพิมพ์ / บันทึก PDF (Microsoft Print to PDF)" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource ObecSecondaryButton}" Height="34" Padding="12,4" Click="BtnClose_Click">
+                        <TextBlock Text="ปิดหน้าต่าง" VerticalAlignment="Center"/>
+                    </Button>
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Path Width="18" Height="18" Stretch="Uniform" Data="{StaticResource IconDocument}" Fill="#FFE79A" Margin="0,0,10,0"/>
+                    <TextBlock x:Name="TxtDocTitle" Text="ตัวอย่างเอกสารราชการ (A4)" Foreground="White" FontSize="15" FontWeight="Bold" VerticalAlignment="Center"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <DocumentViewer x:Name="DocViewer" Grid.Row="1" Background="#DCE3EC"/>
+    </Grid>
+</Window>
+

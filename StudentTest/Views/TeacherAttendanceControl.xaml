@@ -1,0 +1,106 @@
+<UserControl x:Class="StudentTest.Views.TeacherAttendanceControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             FontFamily="Tahoma">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- แถบเลือกวิชา ห้อง วันที่ คาบ + ปุ่มพิมพ์/Excel -->
+        <Border Grid.Row="0" Style="{StaticResource ObecCardBorder}" Padding="14,10" Margin="0,0,0,12">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Style="{StaticResource ObecPrimaryButton}" Height="32" Margin="0,0,6,0" Click="BtnPrintSummary_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconPrint}"/>
+                            <TextBlock Text="พิมพ์สรุปเวลาเรียน (A4)" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource ObecSuccessButton}" Height="32" Click="BtnExportExcel_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconExport}"/>
+                            <TextBlock Text="ส่งออก Excel" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+
+                <WrapPanel VerticalAlignment="Center">
+                    <TextBlock Text="วิชา:" VerticalAlignment="Center" FontWeight="Bold" Margin="0,0,5,0"/>
+                    <ComboBox x:Name="CmbSubject" Style="{StaticResource ObecComboBox}" Width="210" Margin="0,0,8,0" SelectionChanged="Filter_Changed"/>
+                    <TextBlock Text="ห้อง:" VerticalAlignment="Center" FontWeight="Bold" Margin="0,0,5,0"/>
+                    <ComboBox x:Name="CmbRoom" Style="{StaticResource ObecComboBox}" Width="86" Margin="0,0,8,0" SelectionChanged="Filter_Changed"/>
+                    <TextBlock Text="วันที่:" VerticalAlignment="Center" FontWeight="Bold" Margin="0,0,5,0"/>
+                    <DatePicker x:Name="DpDate" Width="125" Height="32" Margin="0,0,8,0" SelectedDateChanged="DpDate_SelectedDateChanged"/>
+                    <TextBlock Text="คาบ:" VerticalAlignment="Center" FontWeight="Bold" Margin="0,0,5,0"/>
+                    <ComboBox x:Name="CmbPeriod" Style="{StaticResource ObecComboBox}" Width="145" SelectionChanged="Filter_Changed"/>
+                </WrapPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- แถบควบคุมการเช็คชื่อ -->
+        <Border Grid.Row="1" Style="{StaticResource ObecCardBorder}" Background="#F8FAFC" Padding="14,8" Margin="0,0,0,10">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Content="ตั้งเป็น &quot;มาเรียน&quot; ทั้งหมด" Style="{StaticResource ObecSecondaryButton}" Height="30" FontSize="12" Margin="0,0,8,0" Click="BtnMarkAllPresent_Click"/>
+                    <Button Style="{StaticResource ObecSuccessButton}" Height="30" Padding="14,2" Click="BtnSaveAttendance_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconSave}"/>
+                            <TextBlock Text="บันทึกการเช็คชื่อคาบนี้" FontSize="12.5" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock x:Name="TxtSessionStatus" Text="กำลังโหลด..." FontWeight="Bold" FontSize="13" Foreground="{StaticResource ObecNavyBrush}" VerticalAlignment="Center"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- ตารางเช็คชื่อรายบุคคล -->
+        <Border Grid.Row="2" Style="{StaticResource ObecCardBorder}">
+            <DataGrid x:Name="DgAttendance" Style="{StaticResource ObecDataGrid}" IsReadOnly="False" BorderThickness="0" MinRowHeight="38">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="ที่" Binding="{Binding Seq}" Width="44" IsReadOnly="True"/>
+                    <DataGridTextColumn Header="รหัส" Binding="{Binding StudentId}" Width="88" IsReadOnly="True"/>
+                    <DataGridTextColumn Header="ชื่อ - นามสกุล" Binding="{Binding StudentName}" Width="*" IsReadOnly="True"/>
+                    <DataGridTextColumn Header="ห้อง" Binding="{Binding Room}" Width="56" IsReadOnly="True"/>
+                    <DataGridTemplateColumn Header="สถานะคาบนี้" Width="135">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <ComboBox SelectedValuePath="Tag" SelectedValue="{Binding Status, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Height="28" Margin="4,2" FontSize="12">
+                                    <ComboBoxItem Content="มาเรียน" Tag="present"/>
+                                    <ComboBoxItem Content="มาสาย" Tag="late"/>
+                                    <ComboBoxItem Content="ลา" Tag="leave"/>
+                                    <ComboBoxItem Content="ขาดเรียน" Tag="absent"/>
+                                </ComboBox>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="สะสม (มา/สาย/ลา/ขาด)" Binding="{Binding CumulativeSummary}" Width="145" IsReadOnly="True"/>
+                    <DataGridTextColumn Header="เวลาเรียน %" Binding="{Binding PercentDisplay}" Width="86" IsReadOnly="True"/>
+                    <DataGridTemplateColumn Header="สิทธิ์สอบ (≥80%)" Width="125" IsReadOnly="True">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding EligibilityText}" Foreground="{Binding EligibilityBrush}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="12"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="หมายเหตุ" Binding="{Binding Note, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="140"/>
+                </DataGrid.Columns>
+            </DataGrid>
+        </Border>
+
+        <!-- ประวัติวันที่เคยเช็คชื่อล่าสุด -->
+        <Border Grid.Row="3" Style="{StaticResource ObecCardBorder}" Padding="12,8" Margin="0,10,0,0">
+            <DockPanel>
+                <TextBlock Text="ประวัติคาบที่เคยเช็คชื่อล่าสุด:" FontWeight="Bold" FontSize="12" Foreground="{StaticResource ObecNavyBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <WrapPanel x:Name="PanelRecentSessions"/>
+            </DockPanel>
+        </Border>
+    </Grid>
+</UserControl>
+

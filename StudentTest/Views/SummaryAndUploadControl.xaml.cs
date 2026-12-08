@@ -179,6 +179,8 @@ namespace StudentTest.Views
             try
             {
                 int totalImported = 0;
+                int attImported = 0;
+                int gradeImported = 0;
                 int filesProcessed = 0;
 
                 using (var masterConn = new SqliteConnection($"Data Source={_dbPath}"))
@@ -194,42 +196,151 @@ namespace StudentTest.Views
                         teacherConn.Open();
                         SchoolDatabaseService.EnsureSchema(teacherConn);
 
-                        using var readCmd = new SqliteCommand("SELECT SubjectCode, StudentId, Score FROM ExamResults", teacherConn);
-                        using var reader = readCmd.ExecuteReader();
-
-                        while (reader.Read())
+                        // 1. นำเข้าคะแนนสอบ ExamResults
+                        using (var readCmd = new SqliteCommand("SELECT SubjectCode, StudentId, Score FROM ExamResults", teacherConn))
+                        using (var reader = readCmd.ExecuteReader())
                         {
-                            string subjectCode = reader["SubjectCode"]?.ToString() ?? string.Empty;
-                            string studentId = reader["StudentId"]?.ToString() ?? string.Empty;
-                            double score = Convert.ToDouble(reader["Score"]);
-
-                            if (string.IsNullOrWhiteSpace(subjectCode) || string.IsNullOrWhiteSpace(studentId))
+                            while (reader.Read())
                             {
-                                continue;
-                            }
+                                string subjectCode = reader["SubjectCode"]?.ToString() ?? string.Empty;
+                                string studentId = reader["StudentId"]?.ToString() ?? string.Empty;
+                                double score = Convert.ToDouble(reader["Score"]);
 
-                            using (var delCmd = new SqliteCommand(
-                                "DELETE FROM ExamResults WHERE (ProjectId = @projectId OR ProjectId = 0) AND SubjectCode = @code AND StudentId = @studentId",
-                                masterConn, transaction))
+                                if (string.IsNullOrWhiteSpace(subjectCode) || string.IsNullOrWhiteSpace(studentId))
+                                {
+                                    continue;
+                                }
+
+                                using (var delCmd = new SqliteCommand(
+                                    "DELETE FROM ExamResults WHERE (ProjectId = @projectId OR ProjectId = 0) AND SubjectCode = @code AND StudentId = @studentId",
+                                    masterConn, transaction))
+                                {
+                                    delCmd.Parameters.AddWithValue("@projectId", selectedProject.ProjectId);
+                                    delCmd.Parameters.AddWithValue("@code", subjectCode);
+                                    delCmd.Parameters.AddWithValue("@studentId", studentId);
+                                    delCmd.ExecuteNonQuery();
+                                }
+
+                                using (var insCmd = new SqliteCommand(
+                                    "INSERT INTO ExamResults (ProjectId, SubjectCode, StudentId, Score, ImportedDate) VALUES (@projectId, @code, @studentId, @score, CURRENT_TIMESTAMP)",
+                                    masterConn, transaction))
+                                {
+                                    insCmd.Parameters.AddWithValue("@projectId", selectedProject.ProjectId);
+                                    insCmd.Parameters.AddWithValue("@code", subjectCode);
+                                    insCmd.Parameters.AddWithValue("@studentId", studentId);
+                                    insCmd.Parameters.AddWithValue("@score", score);
+                                    insCmd.ExecuteNonQuery();
+                                }
+
+                                totalImported++;
+                            }
+                        }
+
+                        // 2. นำเข้าบันทึกเวลาเรียน (AttendanceRecords)
+                        using (var attCmd = new SqliteCommand("SELECT SubjectCode, ClassLevel, Room, AttendDate, PeriodNo, StudentId, Status, Note, RecordedBy, UpdatedAt FROM AttendanceRecords", teacherConn))
+                        using (var ar = attCmd.ExecuteReader())
+                        {
+                            while (ar.Read())
                             {
-                                delCmd.Parameters.AddWithValue("@projectId", selectedProject.ProjectId);
-                                delCmd.Parameters.AddWithValue("@code", subjectCode);
-                                delCmd.Parameters.AddWithValue("@studentId", studentId);
-                                delCmd.ExecuteNonQuery();
+                                using var upAtt = new SqliteCommand(@"
+                                    INSERT INTO AttendanceRecords (SubjectCode, ClassLevel, Room, AttendDate, PeriodNo, StudentId, Status, Note, RecordedBy, UpdatedAt)
+                                    VALUES (@sc,@lv,@rm,@dt,@p,@sid,@st,@nt,@by,@up)
+                                    ON CONFLICT(SubjectCode, AttendDate, PeriodNo, StudentId) DO UPDATE SET
+                                        Status=excluded.Status, Note=excluded.Note, RecordedBy=excluded.RecordedBy, UpdatedAt=excluded.UpdatedAt;", masterConn, transaction);
+                                upAtt.Parameters.AddWithValue("@sc", ar["SubjectCode"]?.ToString() ?? "");
+                                upAtt.Parameters.AddWithValue("@lv", ar["ClassLevel"]?.ToString() ?? "");
+                                upAtt.Parameters.AddWithValue("@rm", ar["Room"]?.ToString() ?? "");
+                                upAtt.Parameters.AddWithValue("@dt", ar["AttendDate"]?.ToString() ?? "");
+                                upAtt.Parameters.AddWithValue("@p", Convert.ToInt32(ar["PeriodNo"]));
+                                upAtt.Parameters.AddWithValue("@sid", ar["StudentId"]?.ToString() ?? "");
+                                upAtt.Parameters.AddWithValue("@st", ar["Status"]?.ToString() ?? "present");
+                                upAtt.Parameters.AddWithValue("@nt", ar["Note"]?.ToString() ?? "");
+                                upAtt.Parameters.AddWithValue("@by", ar["RecordedBy"]?.ToString() ?? "");
+                                upAtt.Parameters.AddWithValue("@up", ar["UpdatedAt"]?.ToString() ?? "");
+                                upAtt.ExecuteNonQuery();
+                                attImported++;
                             }
+                        }
 
-                            using (var insCmd = new SqliteCommand(
-                                "INSERT INTO ExamResults (ProjectId, SubjectCode, StudentId, Score, ImportedDate) VALUES (@projectId, @code, @studentId, @score, CURRENT_TIMESTAMP)",
-                                masterConn, transaction))
+                        // 3. นำเข้าโครงสร้างและคะแนนเก็บ/เกรด ปพ.5 (GradeStructures & GradeRecords)
+                        var structMap = new Dictionary<int, int>();
+                        using (var gsCmd = new SqliteCommand("SELECT * FROM GradeStructures", teacherConn))
+                        using (var gsr = gsCmd.ExecuteReader())
+                        {
+                            while (gsr.Read())
                             {
-                                insCmd.Parameters.AddWithValue("@projectId", selectedProject.ProjectId);
-                                insCmd.Parameters.AddWithValue("@code", subjectCode);
-                                insCmd.Parameters.AddWithValue("@studentId", studentId);
-                                insCmd.Parameters.AddWithValue("@score", score);
-                                insCmd.ExecuteNonQuery();
-                            }
+                                int srcId = Convert.ToInt32(gsr["Id"]);
+                                string sSem = gsr["Semester"]?.ToString() ?? "1";
+                                string sYr = gsr["AcademicYear"]?.ToString() ?? "";
+                                string sCode = gsr["SubjectCode"]?.ToString() ?? "";
+                                string sLvl = gsr["ClassLevel"]?.ToString() ?? "";
 
-                            totalImported++;
+                                using (var upGs = new SqliteCommand(@"
+                                    INSERT INTO GradeStructures (Semester, AcademicYear, SubjectCode, SubjectName, ClassLevel, TeacherCode, TeacherName, Credits, WCollect1, WMidterm, WCollect2, WFinal, LabelC1, LabelMid, LabelC2, LabelFin, IsPublished, UpdatedAt)
+                                    VALUES (@s,@y,@sc,@sn,@lv,@tc,@tn,@cr,@w1,@wm,@w2,@wf,@l1,@lm,@l2,@lf,0,@up)
+                                    ON CONFLICT(Semester, AcademicYear, SubjectCode, ClassLevel) DO UPDATE SET
+                                        SubjectName=excluded.SubjectName, TeacherCode=excluded.TeacherCode, TeacherName=excluded.TeacherName,
+                                        Credits=excluded.Credits, WCollect1=excluded.WCollect1, WMidterm=excluded.WMidterm,
+                                        WCollect2=excluded.WCollect2, WFinal=excluded.WFinal, UpdatedAt=excluded.UpdatedAt;", masterConn, transaction))
+                                {
+                                    upGs.Parameters.AddWithValue("@s", sSem);
+                                    upGs.Parameters.AddWithValue("@y", sYr);
+                                    upGs.Parameters.AddWithValue("@sc", sCode);
+                                    upGs.Parameters.AddWithValue("@sn", gsr["SubjectName"]?.ToString() ?? "");
+                                    upGs.Parameters.AddWithValue("@lv", sLvl);
+                                    upGs.Parameters.AddWithValue("@tc", gsr["TeacherCode"]?.ToString() ?? "");
+                                    upGs.Parameters.AddWithValue("@tn", gsr["TeacherName"]?.ToString() ?? "");
+                                    upGs.Parameters.AddWithValue("@cr", Convert.ToDouble(gsr["Credits"]));
+                                    upGs.Parameters.AddWithValue("@w1", Convert.ToDouble(gsr["WCollect1"]));
+                                    upGs.Parameters.AddWithValue("@wm", Convert.ToDouble(gsr["WMidterm"]));
+                                    upGs.Parameters.AddWithValue("@w2", Convert.ToDouble(gsr["WCollect2"]));
+                                    upGs.Parameters.AddWithValue("@wf", Convert.ToDouble(gsr["WFinal"]));
+                                    upGs.Parameters.AddWithValue("@l1", gsr["LabelC1"]?.ToString() ?? "เก็บก่อนกลางภาค");
+                                    upGs.Parameters.AddWithValue("@lm", gsr["LabelMid"]?.ToString() ?? "สอบกลางภาค");
+                                    upGs.Parameters.AddWithValue("@l2", gsr["LabelC2"]?.ToString() ?? "เก็บหลังกลางภาค");
+                                    upGs.Parameters.AddWithValue("@lf", gsr["LabelFin"]?.ToString() ?? "สอบปลายภาค");
+                                    upGs.Parameters.AddWithValue("@up", gsr["UpdatedAt"]?.ToString() ?? "");
+                                    upGs.ExecuteNonQuery();
+                                }
+
+                                using var findGs = new SqliteCommand("SELECT Id FROM GradeStructures WHERE Semester=@s AND AcademicYear=@y AND SubjectCode=@sc AND ClassLevel=@lv LIMIT 1", masterConn, transaction);
+                                findGs.Parameters.AddWithValue("@s", sSem);
+                                findGs.Parameters.AddWithValue("@y", sYr);
+                                findGs.Parameters.AddWithValue("@sc", sCode);
+                                findGs.Parameters.AddWithValue("@lv", sLvl);
+                                structMap[srcId] = Convert.ToInt32(findGs.ExecuteScalar());
+                            }
+                        }
+
+                        if (structMap.Count > 0)
+                        {
+                            using var grCmd = new SqliteCommand("SELECT * FROM GradeRecords", teacherConn);
+                            using var grr = grCmd.ExecuteReader();
+                            while (grr.Read())
+                            {
+                                int srcSid = Convert.ToInt32(grr["StructureId"]);
+                                if (!structMap.TryGetValue(srcSid, out int dstSid)) continue;
+
+                                using var upGr = new SqliteCommand(@"
+                                    INSERT INTO GradeRecords (StructureId, StudentId, SCollect1, SMidterm, SCollect2, SFinal, TotalScore, GradeCode, SpecialStatus, Note, UpdatedAt)
+                                    VALUES (@stid,@sid,@c1,@m,@c2,@f,@tot,@g,@sp,@nt,@up)
+                                    ON CONFLICT(StructureId, StudentId) DO UPDATE SET
+                                        SCollect1=excluded.SCollect1, SMidterm=excluded.SMidterm, SCollect2=excluded.SCollect2, SFinal=excluded.SFinal,
+                                        TotalScore=excluded.TotalScore, GradeCode=excluded.GradeCode, SpecialStatus=excluded.SpecialStatus, Note=excluded.Note, UpdatedAt=excluded.UpdatedAt;", masterConn, transaction);
+                                upGr.Parameters.AddWithValue("@stid", dstSid);
+                                upGr.Parameters.AddWithValue("@sid", grr["StudentId"]?.ToString() ?? "");
+                                upGr.Parameters.AddWithValue("@c1", Convert.ToDouble(grr["SCollect1"]));
+                                upGr.Parameters.AddWithValue("@m", Convert.ToDouble(grr["SMidterm"]));
+                                upGr.Parameters.AddWithValue("@c2", Convert.ToDouble(grr["SCollect2"]));
+                                upGr.Parameters.AddWithValue("@f", Convert.ToDouble(grr["SFinal"]));
+                                upGr.Parameters.AddWithValue("@tot", Convert.ToDouble(grr["TotalScore"]));
+                                upGr.Parameters.AddWithValue("@g", grr["GradeCode"]?.ToString() ?? "0");
+                                upGr.Parameters.AddWithValue("@sp", grr["SpecialStatus"]?.ToString() ?? "");
+                                upGr.Parameters.AddWithValue("@nt", grr["Note"]?.ToString() ?? "");
+                                upGr.Parameters.AddWithValue("@up", grr["UpdatedAt"]?.ToString() ?? "");
+                                upGr.ExecuteNonQuery();
+                                gradeImported++;
+                            }
                         }
 
                         filesProcessed++;
@@ -239,7 +350,7 @@ namespace StudentTest.Views
                 }
 
                 LoadSubjectStatus(selectedProject.ProjectId);
-                MessageBox.Show($"นำเข้าผลสอบเรียบร้อยแล้ว!\nไฟล์ที่นำเข้า: {filesProcessed} ไฟล์\nจำนวนคะแนนที่บันทึก: {totalImported} รายการ",
+                MessageBox.Show($"นำเข้าข้อมูลจากไฟล์ครูเรียบร้อยแล้ว!\n- ไฟล์ที่นำเข้า: {filesProcessed} ไฟล์\n- คะแนนสอบ (ExamResults): {totalImported} รายการ\n- บันทึกเวลาเรียน (Attendance): {attImported} รายการ\n- คะแนนเก็บ/เกรด ปพ.5 (Grades): {gradeImported} รายการ",
                                 "นำเข้าสำเร็จ", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
