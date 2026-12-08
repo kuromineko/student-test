@@ -6,8 +6,19 @@
         <StackPanel>
             <!-- แถบเลือกภาคเรียน ระดับชั้น ห้องเรียน + ปุ่มตั้งเวลาคาบ & พิมพ์ A4 -->
             <Border Style="{StaticResource ObecCardBorder}" Padding="14,10" Margin="0,0,0,12">
-                <DockPanel>
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,12,2">
+                        <TextBlock Text="ภาคเรียน:" VerticalAlignment="Center" FontWeight="Bold" Margin="0,0,5,0"/>
+                        <TextBox x:Name="TxtSemester" Style="{StaticResource ObecTextBox}" Width="46" TextAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBlock Text="ปีการศึกษา:" VerticalAlignment="Center" FontWeight="Bold" Margin="0,0,5,0"/>
+                        <TextBox x:Name="TxtYear" Style="{StaticResource ObecTextBox}" Width="64" TextAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBlock Text="ชั้น:" VerticalAlignment="Center" FontWeight="Bold" Margin="0,0,5,0"/>
+                        <ComboBox x:Name="CmbLevel" Style="{StaticResource ObecComboBox}" Width="82" IsEditable="True" Margin="0,0,8,0"/>
+                        <TextBlock Text="ห้อง:" VerticalAlignment="Center" FontWeight="Bold" Margin="0,0,5,0"/>
+                        <TextBox x:Name="TxtRoom" Style="{StaticResource ObecTextBox}" Width="50" TextAlignment="Center" Text="1" Margin="0,0,8,0"/>
+                        <Button Content="แสดงตาราง" Style="{StaticResource ObecSecondaryButton}" Height="32" Click="BtnLoad_Click"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,0,2">
                         <Button x:Name="BtnTogglePeriodCfg" Style="{StaticResource ObecSecondaryButton}" Height="32" Margin="0,0,8,0" Click="BtnTogglePeriodCfg_Click">
                             <StackPanel Orientation="Horizontal">
                                 <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconSettings}"/>
@@ -21,19 +32,7 @@
                             </StackPanel>
                         </Button>
                     </StackPanel>
-
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock Text="ภาคเรียน:" VerticalAlignment="Center" FontWeight="Bold" Margin="0,0,5,0"/>
-                        <TextBox x:Name="TxtSemester" Style="{StaticResource ObecTextBox}" Width="48" TextAlignment="Center" Margin="0,0,8,0"/>
-                        <TextBlock Text="ปีการศึกษา:" VerticalAlignment="Center" FontWeight="Bold" Margin="0,0,5,0"/>
-                        <TextBox x:Name="TxtYear" Style="{StaticResource ObecTextBox}" Width="68" TextAlignment="Center" Margin="0,0,8,0"/>
-                        <TextBlock Text="ชั้น:" VerticalAlignment="Center" FontWeight="Bold" Margin="0,0,5,0"/>
-                        <ComboBox x:Name="CmbLevel" Style="{StaticResource ObecComboBox}" Width="86" IsEditable="True" Margin="0,0,8,0"/>
-                        <TextBlock Text="ห้อง:" VerticalAlignment="Center" FontWeight="Bold" Margin="0,0,5,0"/>
-                        <TextBox x:Name="TxtRoom" Style="{StaticResource ObecTextBox}" Width="56" TextAlignment="Center" Text="1" Margin="0,0,8,0"/>
-                        <Button Content="แสดงตาราง" Style="{StaticResource ObecSecondaryButton}" Height="32" Click="BtnLoad_Click"/>
-                    </StackPanel>
-                </DockPanel>
+                </WrapPanel>
             </Border>
 
             <!-- กล่องตั้งค่าเวลาเรียนแต่ละคาบและเวลาพักกลางวัน (มีผลทั้งโรงเรียน) -->

@@ -165,7 +165,7 @@
                         </StackPanel>
                     </Button>
                 </StackPanel>
-                <TextBlock Text="StudentTest V.1.0 (Open Source) - ระบบบริหารจัดการการสอบมาตรฐานสถานศึกษา" Foreground="{StaticResource ObecNavyBrush}" FontSize="12" FontWeight="Bold" VerticalAlignment="Center"/>
+                <TextBlock Text="StudentTest V.2.0 (Open Source) - ระบบบริหารงานวิชาการ วัดผล และตรวจข้อสอบ OMR มาตรฐานสถานศึกษา" Foreground="{StaticResource ObecNavyBrush}" FontSize="12" FontWeight="Bold" VerticalAlignment="Center"/>
             </DockPanel>
         </Border>
     </Grid>
