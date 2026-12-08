@@ -191,3 +191,4 @@ StudentTest/
 - **ผู้พัฒนา (Developer)**: `kuromineko_dev`
 - **ระบบเว็บไซต์ครบวงจรคู่กัน (All-in-One PHP Web Portal)**: [kuromineko/StudentTest-Webportal](https://github.com/kuromineko/StudentTest-Webportal)
 - **สัญญาอนุญาต (License)**: เผยแพร่ภายใต้สัญญาอนุญาต [MIT License](LICENSE) — ใช้งานฟรีอย่างเต็มรูปแบบและสามารถพัฒนาต่อยอดได้โดยไม่มีเงื่อนไข
+- **แนวทางชุมชนและความปลอดภัย (Community & Governance)**: [Code of Conduct](CODE_OF_CONDUCT.md) · [Contributing Guide](CONTRIBUTING.md) · [Security Policy](SECURITY.md)
