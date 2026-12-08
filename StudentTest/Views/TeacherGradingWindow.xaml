@@ -43,7 +43,15 @@
                         <ComboBox x:Name="CmbSubjects" Style="{StaticResource ObecComboBox}" DisplayMemberPath="SubjectName" SelectionChanged="CmbSubjects_SelectionChanged" Margin="0,0,0,8"/>
 
                         <TextBlock Text="แบบกระดาษคำตอบที่ใช้พิมพ์:" FontWeight="Bold" FontSize="12" Foreground="{StaticResource ObecTextPrimaryBrush}" Margin="0,0,0,4"/>
-                        <ComboBox x:Name="CmbSheetQuestions" Style="{StaticResource ObecComboBox}"/>
+                        <ComboBox x:Name="CmbSheetQuestions" Style="{StaticResource ObecComboBox}" SelectionChanged="CmbSheetQuestions_SelectionChanged"/>
+                        <Grid x:Name="PnlCustomSheetQuestions" Visibility="Collapsed" Margin="0,6,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="85"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="TxtCustomSheetQuestions" Grid.Column="0" Style="{StaticResource ObecTextBox}" Text="25" TextChanged="TxtCustomSheetQuestions_TextChanged"/>
+                            <TextBlock x:Name="TxtCustomSheetHint" Grid.Column="1" Text="ข้อ (1 คอลัมน์)" VerticalAlignment="Center" Margin="8,0,0,0" FontSize="11.5" Foreground="{StaticResource ObecTextMutedBrush}"/>
+                        </Grid>
                     </StackPanel>
 
                     <!-- 2. เลือกโหมดการนำเข้าภาพ -->

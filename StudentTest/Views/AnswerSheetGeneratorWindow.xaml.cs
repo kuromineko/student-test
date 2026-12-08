@@ -62,6 +62,10 @@ namespace StudentTest.Views
             {
                 CbiSheetAuto.Content = $"ตามจำนวนข้อสอบจริงของวิชา ({_subjectTotalQuestions} ข้อ · {autoCols} คอลัมน์)";
             }
+            if (TxtCustomSheetQuestions != null)
+            {
+                TxtCustomSheetQuestions.Text = _subjectTotalQuestions.ToString();
+            }
 
             TxtSubjectName.Text = $"{_subject.SubjectCode} - {_subject.SubjectName}\n(ข้อสอบจริง {_subjectTotalQuestions} ข้อ)";
             DpExamDate.SelectedDate = DateTime.Now;
@@ -115,7 +119,18 @@ namespace StudentTest.Views
             if (CmbSheetQuestions?.SelectedItem is ComboBoxItem selected && selected.Tag != null)
             {
                 string tag = selected.Tag.ToString() ?? "auto";
-                if (!string.Equals(tag, "auto", StringComparison.OrdinalIgnoreCase) &&
+                if (string.Equals(tag, "custom", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (TxtCustomSheetQuestions != null && int.TryParse(TxtCustomSheetQuestions.Text.Trim(), out int customQ))
+                    {
+                        _effectiveTotalQuestions = Math.Clamp(customQ, 1, 100);
+                    }
+                    else
+                    {
+                        _effectiveTotalQuestions = _subjectTotalQuestions;
+                    }
+                }
+                else if (!string.Equals(tag, "auto", StringComparison.OrdinalIgnoreCase) &&
                     int.TryParse(tag, out int presetQ) && presetQ >= 1 && presetQ <= 100)
                 {
                     _effectiveTotalQuestions = presetQ;
@@ -125,7 +140,42 @@ namespace StudentTest.Views
 
         private void CmbSheetQuestions_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
+            bool isCustom = (CmbSheetQuestions?.SelectedItem is ComboBoxItem sel &&
+                             string.Equals(sel.Tag?.ToString(), "custom", StringComparison.OrdinalIgnoreCase));
+            if (PnlCustomSheetQuestions != null)
+            {
+                PnlCustomSheetQuestions.Visibility = isCustom ? Visibility.Visible : Visibility.Collapsed;
+            }
+            if (isCustom && TxtCustomSheetQuestions != null)
+            {
+                UpdateCustomSheetHint();
+            }
             if (IsLoaded) GeneratePreview();
+        }
+
+        private void UpdateCustomSheetHint()
+        {
+            if (TxtCustomSheetQuestions == null || TxtCustomSheetHint == null) return;
+            int val = int.TryParse(TxtCustomSheetQuestions.Text.Trim(), out int n) ? Math.Clamp(n, 1, 100) : _subjectTotalQuestions;
+            int cols = Math.Max(1, (int)Math.Ceiling(val / 25.0));
+            TxtCustomSheetHint.Text = $"ข้อ ({cols} คอลัมน์ · สูงสุด 100)";
+        }
+
+        private void TxtCustomSheetQuestions_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            UpdateCustomSheetHint();
+        }
+
+        private void TxtCustomSheetQuestions_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+        {
+            if (e.Key == System.Windows.Input.Key.Enter && IsLoaded)
+            {
+                if (int.TryParse(TxtCustomSheetQuestions.Text.Trim(), out int n))
+                {
+                    TxtCustomSheetQuestions.Text = Math.Clamp(n, 1, 100).ToString();
+                }
+                GeneratePreview();
+            }
         }
 
         private void CmbThemeColor_SelectionChanged(object sender, SelectionChangedEventArgs e)

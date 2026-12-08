@@ -25,13 +25,24 @@
                         <TextBlock x:Name="TxtSubjectName" Text="รหัส - ชื่อวิชา" FontSize="14" FontWeight="Bold" Foreground="{StaticResource ObecNavyBrush}" TextWrapping="Wrap" Margin="0,4,0,14"/>
 
                         <TextBlock Text="รูปแบบจำนวนข้อบนกระดาษคำตอบ:" FontWeight="Bold" FontSize="12" Foreground="{StaticResource ObecTextPrimaryBrush}" Margin="0,0,0,4"/>
-                        <ComboBox x:Name="CmbSheetQuestions" Style="{StaticResource ObecComboBox}" Margin="0,0,0,12" SelectionChanged="CmbSheetQuestions_SelectionChanged">
+                        <ComboBox x:Name="CmbSheetQuestions" Style="{StaticResource ObecComboBox}" Margin="0,0,0,8" SelectionChanged="CmbSheetQuestions_SelectionChanged">
                             <ComboBoxItem x:Name="CbiSheetAuto" Tag="auto" Content="ตามจำนวนข้อสอบจริงของวิชา" IsSelected="True"/>
+                            <ComboBoxItem Tag="10" Content="แบบ 10 ข้อ (1 คอลัมน์ · ทดสอบย่อย/ท้ายคาบ)"/>
                             <ComboBoxItem Tag="20" Content="แบบ 20 ข้อ (1 คอลัมน์ · ฝึกฝน/เก็บคะแนน)"/>
+                            <ComboBoxItem Tag="25" Content="แบบ 25 ข้อ (1 คอลัมน์เต็ม · ทดสอบย่อย)"/>
                             <ComboBoxItem Tag="50" Content="แบบ 50 ข้อ (2 คอลัมน์ · กลางภาค/ปลายภาค)"/>
                             <ComboBoxItem Tag="80" Content="แบบ 80 ข้อ (4 คอลัมน์)"/>
                             <ComboBoxItem Tag="100" Content="แบบ 100 ข้อ (4 คอลัมน์เต็มแผ่น · สอบใหญ่)"/>
+                            <ComboBoxItem Tag="custom" Content="กำหนดเอง (ระบุจำนวนข้อ 1–100 ข้อ)"/>
                         </ComboBox>
+                        <Grid x:Name="PnlCustomSheetQuestions" Visibility="Collapsed" Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="90"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="TxtCustomSheetQuestions" Grid.Column="0" Style="{StaticResource ObecTextBox}" Text="25" TextChanged="TxtCustomSheetQuestions_TextChanged" KeyDown="TxtCustomSheetQuestions_KeyDown"/>
+                            <TextBlock x:Name="TxtCustomSheetHint" Grid.Column="1" Text="ข้อ (1 คอลัมน์ · สูงสุด 100)" VerticalAlignment="Center" Margin="8,0,0,0" FontSize="11.5" Foreground="{StaticResource ObecTextMutedBrush}"/>
+                        </Grid>
 
                         <TextBlock Text="ภาคเรียน / ปีการศึกษา:" FontWeight="Bold" FontSize="12" Foreground="{StaticResource ObecTextPrimaryBrush}" Margin="0,0,0,4"/>
                         <TextBox x:Name="TxtTermYear" Style="{StaticResource ObecTextBox}" Margin="0,0,0,12" Text="1/2569"/>

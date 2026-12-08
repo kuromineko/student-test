@@ -10,9 +10,9 @@
     <Platforms>AnyCPU;x64</Platforms>
     <ApplicationIcon>Resources\AppIcon.ico</ApplicationIcon>
     <Product>StudentTest</Product>
-    <Version>2.0.0</Version>
-    <AssemblyVersion>2.0.0.0</AssemblyVersion>
-    <FileVersion>2.0.0.0</FileVersion>
+    <Version>2.0.1</Version>
+    <AssemblyVersion>2.0.1.0</AssemblyVersion>
+    <FileVersion>2.0.1.0</FileVersion>
     <Authors>kuromineko_dev</Authors>
     <Company>kuromineko_dev</Company>
     <Copyright>Copyright (c) 2026 kuromineko_dev</Copyright>

@@ -655,7 +655,7 @@ namespace StudentTest.Views
                 Content = $"ตามจำนวนข้อจริง ({totalQ} ข้อ · {autoCols} คอลัมน์)"
             });
 
-            int[] presets = { 20, 50, 80, 100 };
+            int[] presets = { 10, 20, 25, 50, 80, 100 };
             foreach (int p in presets)
             {
                 if (p >= totalQ && p != totalQ)
@@ -669,14 +669,66 @@ namespace StudentTest.Views
                 }
             }
 
+            CmbSheetQuestions.Items.Add(new ComboBoxItem
+            {
+                Tag = "custom",
+                Content = "กำหนดเอง (1–100 ข้อ)"
+            });
+
+            if (TxtCustomSheetQuestions != null)
+            {
+                TxtCustomSheetQuestions.Text = Math.Max(totalQ, 25).ToString();
+            }
+            if (PnlCustomSheetQuestions != null)
+            {
+                PnlCustomSheetQuestions.Visibility = Visibility.Collapsed;
+            }
+
             CmbSheetQuestions.SelectedIndex = 0;
+        }
+
+        private void CmbSheetQuestions_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            bool isCustom = CmbSheetQuestions?.SelectedItem is ComboBoxItem sel &&
+                            string.Equals(sel.Tag?.ToString(), "custom", StringComparison.OrdinalIgnoreCase);
+            if (PnlCustomSheetQuestions != null)
+            {
+                PnlCustomSheetQuestions.Visibility = isCustom ? Visibility.Visible : Visibility.Collapsed;
+            }
+            if (isCustom)
+            {
+                UpdateCustomSheetHint();
+            }
+        }
+
+        private void TxtCustomSheetQuestions_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            UpdateCustomSheetHint();
+        }
+
+        private void UpdateCustomSheetHint()
+        {
+            if (TxtCustomSheetQuestions == null || TxtCustomSheetHint == null) return;
+            int minQ = _currentSubject != null && _currentSubject.TotalQuestions > 0 ? Math.Min(_currentSubject.TotalQuestions, 100) : 1;
+            int val = int.TryParse(TxtCustomSheetQuestions.Text.Trim(), out int n) ? Math.Clamp(Math.Max(minQ, n), 1, 100) : minQ;
+            int cols = Math.Max(1, (int)Math.Ceiling(val / 25.0));
+            TxtCustomSheetHint.Text = $"ข้อ ({cols} คอลัมน์)";
         }
 
         private int GetSelectedSheetQuestions(int actualTotalQuestions)
         {
-            if (CmbSheetQuestions?.SelectedItem is ComboBoxItem item && item.Tag is int sheetQ)
+            if (CmbSheetQuestions?.SelectedItem is ComboBoxItem item)
             {
-                return Math.Clamp(Math.Max(actualTotalQuestions, sheetQ), 1, 100);
+                if (item.Tag is int sheetQ)
+                {
+                    return Math.Clamp(Math.Max(actualTotalQuestions, sheetQ), 1, 100);
+                }
+                if (string.Equals(item.Tag?.ToString(), "custom", StringComparison.OrdinalIgnoreCase) &&
+                    TxtCustomSheetQuestions != null &&
+                    int.TryParse(TxtCustomSheetQuestions.Text.Trim(), out int customQ))
+                {
+                    return Math.Clamp(Math.Max(actualTotalQuestions, customQ), 1, 100);
+                }
             }
             return actualTotalQuestions;
         }
