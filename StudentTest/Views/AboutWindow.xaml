@@ -22,7 +22,7 @@
                 <Image Source="pack://application:,,,/Resources/AppIcon.png" Width="68" Height="68" RenderOptions.BitmapScalingMode="HighQuality" Margin="0,0,16,0"/>
                 <StackPanel VerticalAlignment="Center">
                     <Border Background="#2B4E8A" BorderBrush="#4C73B5" BorderThickness="1" CornerRadius="3" Padding="8,2" HorizontalAlignment="Left" Margin="0,0,0,5">
-                        <TextBlock Text="OPEN SOURCE SOFTWARE · MIT LICENSE · VERSION 1.0" Foreground="#FFE79A" FontSize="10.5" FontWeight="Bold"/>
+                        <TextBlock Text="OPEN SOURCE SOFTWARE · MIT LICENSE · VERSION 2.1.0" Foreground="#FFE79A" FontSize="10.5" FontWeight="Bold"/>
                     </Border>
                     <TextBlock Text="StudentTest &amp; StudentTest Web Portal" Foreground="White" FontSize="20" FontWeight="Bold"/>
                     <TextBlock Text="ระบบบริหารจัดการการสอบ ตรวจข้อสอบอัตโนมัติ (OMR) และประกาศผลสอบออนไลน์มาตรฐานสถานศึกษา" Foreground="#CBD7EA" FontSize="12" Margin="0,3,0,0"/>

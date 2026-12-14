@@ -4,182 +4,275 @@
              Background="Transparent"
              FontFamily="Tahoma">
     <Border Style="{StaticResource ObecCardBorder}" Padding="12">
-        <TabControl Background="Transparent" BorderBrush="{StaticResource ObecBorderBrush}" BorderThickness="1">
-            <!-- แท็บที่ 1: รายวิชา -->
-            <TabItem FontSize="13" FontWeight="Bold">
-                <TabItem.Header>
-                    <StackPanel Orientation="Horizontal" Margin="4,2">
-                        <Path Width="14" Height="14" Stretch="Uniform" Data="{StaticResource IconBook}" Fill="{StaticResource ObecNavyBrush}" Margin="0,0,6,0"/>
-                        <TextBlock Text="1. ข้อมูลรายวิชา" Foreground="{StaticResource ObecNavyBrush}"/>
-                    </StackPanel>
-                </TabItem.Header>
-                <Grid Margin="10">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
-                    </Grid.RowDefinitions>
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
 
-                    <WrapPanel Grid.Row="0" Margin="0,0,0,10">
-                        <Button x:Name="BtnAddSubject" Style="{StaticResource ObecSuccessButton}" Margin="0,0,8,4" Click="BtnAddSubject_Click">
-                            <StackPanel Orientation="Horizontal">
-                                <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconPlus}"/>
-                                <TextBlock Text="เพิ่มวิชา" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Button>
-                        <Button x:Name="BtnEditSubject" Style="{StaticResource ObecWarningButton}" Margin="0,0,8,4" Click="BtnEditSubject_Click">
-                            <StackPanel Orientation="Horizontal">
-                                <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconEdit}"/>
-                                <TextBlock Text="แก้ไข" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Button>
-                        <Button x:Name="BtnDeleteSubject" Style="{StaticResource ObecDangerButton}" Margin="0,0,22,4" Click="BtnDeleteSubject_Click">
-                            <StackPanel Orientation="Horizontal">
-                                <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconDelete}"/>
-                                <TextBlock Text="ลบ" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Button>
+            <!-- แถบนำทางขั้นตอน (กลุ่มสาระ -> รายวิชา -> ครู/นักเรียน -> ลงทะเบียนเรียน) -->
+            <Border Grid.Row="0" Background="#F1F5F9" BorderBrush="{StaticResource ObecBorderBrush}" BorderThickness="1" CornerRadius="4" Padding="10,7" Margin="0,0,0,10">
+                <DockPanel>
+                    <Button x:Name="BtnGoCourseReg" DockPanel.Dock="Right" Style="{StaticResource ObecPrimaryButton}" Height="30" Padding="12,3" Click="BtnGoCourseReg_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconList}"/>
+                            <TextBlock Text="ไปหน้าลงทะเบียนเรียนรายห้อง" VerticalAlignment="Center" FontSize="12"/>
+                        </StackPanel>
+                    </Button>
+                    <TextBlock Text="ขั้นตอนแนะนำ: 1. ตรวจสอบ/สร้างกลุ่มสาระการเรียนรู้  ->  2. เพิ่มรายวิชาแยกตามกลุ่มสาระ  ->  3. เพิ่มครูและนักเรียน  ->  4. ลงทะเบียนเรียนรายห้อง"
+                               FontSize="12" Foreground="{StaticResource ObecNavyBrush}" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                </DockPanel>
+            </Border>
 
-                        <Button x:Name="BtnTemplateSubject" Style="{StaticResource ObecPrimaryButton}" Margin="0,0,8,4" Click="BtnTemplateSubject_Click">
-                            <StackPanel Orientation="Horizontal">
-                                <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconDownload}"/>
-                                <TextBlock Text="โหลดเทมเพลต Excel" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Button>
-                        <Button x:Name="BtnImportSubject" Style="{StaticResource ObecPurpleButton}" Margin="0,0,0,4" Click="BtnImportSubject_Click">
-                            <StackPanel Orientation="Horizontal">
-                                <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconUpload}"/>
-                                <TextBlock Text="นำเข้าจาก Excel" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Button>
-                    </WrapPanel>
+            <TabControl x:Name="MainTabs" Grid.Row="1" Background="Transparent" BorderBrush="{StaticResource ObecBorderBrush}" BorderThickness="1">
+                <!-- แท็บที่ 1: กลุ่มสาระการเรียนรู้ -->
+                <TabItem FontSize="13" FontWeight="Bold">
+                    <TabItem.Header>
+                        <StackPanel Orientation="Horizontal" Margin="4,2">
+                            <Path Width="14" Height="14" Stretch="Uniform" Data="{StaticResource IconList}" Fill="{StaticResource ObecNavyBrush}" Margin="0,0,6,0"/>
+                            <TextBlock Text="1. กลุ่มสาระการเรียนรู้" Foreground="{StaticResource ObecNavyBrush}"/>
+                        </StackPanel>
+                    </TabItem.Header>
+                    <Grid Margin="10">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
 
-                    <DataGrid x:Name="DgSubjects" Grid.Row="1" Style="{StaticResource ObecDataGrid}">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="รหัสวิชา" Binding="{Binding SubjectCode}" Width="120"/>
-                            <DataGridTextColumn Header="ชื่อรายวิชา" Binding="{Binding SubjectName}" Width="*"/>
-                            <DataGridTextColumn Header="ระดับชั้น" Binding="{Binding Level}" Width="120"/>
-                        </DataGrid.Columns>
-                    </DataGrid>
-                </Grid>
-            </TabItem>
+                        <Border Grid.Row="0" Background="#F8FAFC" BorderBrush="{StaticResource ObecBorderBrush}" BorderThickness="1" CornerRadius="4" Padding="10" Margin="0,0,0,10">
+                            <WrapPanel VerticalAlignment="Bottom">
+                                <StackPanel Margin="0,0,10,4">
+                                    <TextBlock Text="รหัสกลุ่มสาระ (เช่น 01, 10):" FontSize="11.5" FontWeight="Bold" Foreground="{StaticResource ObecTextPrimaryBrush}" Margin="0,0,0,3"/>
+                                    <TextBox x:Name="TxtGroupCode" Style="{StaticResource ObecTextBox}" Width="110"/>
+                                </StackPanel>
+                                <StackPanel Margin="0,0,10,4">
+                                    <TextBlock Text="ชื่อกลุ่มสาระการเรียนรู้:" FontSize="11.5" FontWeight="Bold" Foreground="{StaticResource ObecTextPrimaryBrush}" Margin="0,0,0,3"/>
+                                    <TextBox x:Name="TxtGroupName" Style="{StaticResource ObecTextBox}" Width="280"/>
+                                </StackPanel>
+                                <StackPanel Margin="0,0,12,4">
+                                    <TextBlock Text="ลำดับแสดงผล:" FontSize="11.5" FontWeight="Bold" Foreground="{StaticResource ObecTextPrimaryBrush}" Margin="0,0,0,3"/>
+                                    <TextBox x:Name="TxtGroupOrder" Style="{StaticResource ObecTextBox}" Width="70" Text="10" HorizontalContentAlignment="Center"/>
+                                </StackPanel>
+                                <Button x:Name="BtnSaveGroup" Style="{StaticResource ObecSuccessButton}" Margin="0,16,8,4" Click="BtnSaveGroup_Click">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconSave}"/>
+                                        <TextBlock x:Name="TxtSaveGroupBtn" Text="เพิ่มกลุ่มสาระฯ" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="BtnResetGroup" Style="{StaticResource ObecSecondaryButton}" Margin="0,16,8,4" Click="BtnResetGroup_Click">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconRefresh}"/>
+                                        <TextBlock Text="ล้างฟอร์ม" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="BtnDeleteGroup" Style="{StaticResource ObecDangerButton}" Margin="0,16,8,4" Click="BtnDeleteGroup_Click">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconDelete}"/>
+                                        <TextBlock Text="ลบกลุ่มที่เลือก" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="BtnAddSubjInGroup" Style="{StaticResource ObecPrimaryButton}" Margin="0,16,0,4" Click="BtnAddSubjInGroup_Click">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconPlus}"/>
+                                        <TextBlock Text="เพิ่มรายวิชาในกลุ่มนี้" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                            </WrapPanel>
+                        </Border>
 
-            <!-- แท็บที่ 2: ครูผู้สอน -->
-            <TabItem FontSize="13" FontWeight="Bold">
-                <TabItem.Header>
-                    <StackPanel Orientation="Horizontal" Margin="4,2">
-                        <Path Width="14" Height="14" Stretch="Uniform" Data="{StaticResource IconTeacher}" Fill="{StaticResource ObecNavyBrush}" Margin="0,0,6,0"/>
-                        <TextBlock Text="2. ข้อมูลครูผู้สอน" Foreground="{StaticResource ObecNavyBrush}"/>
-                    </StackPanel>
-                </TabItem.Header>
-                <Grid Margin="10">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
-                    </Grid.RowDefinitions>
+                        <DataGrid x:Name="DgGroups" Grid.Row="1" Style="{StaticResource ObecDataGrid}" SelectionChanged="DgGroups_SelectionChanged">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="ลำดับ" Binding="{Binding SortOrder}" Width="75"/>
+                                <DataGridTextColumn Header="รหัสกลุ่ม" Binding="{Binding GroupCode}" Width="110"/>
+                                <DataGridTextColumn Header="ชื่อกลุ่มสาระการเรียนรู้" Binding="{Binding GroupName}" Width="*"/>
+                                <DataGridTextColumn Header="จำนวนรายวิชาในกลุ่ม" Binding="{Binding SubjectCount}" Width="160"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Grid>
+                </TabItem>
 
-                    <WrapPanel Grid.Row="0" Margin="0,0,0,10">
-                        <Button x:Name="BtnAddTeacher" Style="{StaticResource ObecSuccessButton}" Margin="0,0,8,4" Click="BtnAddTeacher_Click">
-                            <StackPanel Orientation="Horizontal">
-                                <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconPlus}"/>
-                                <TextBlock Text="เพิ่มครูผู้สอน" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Button>
-                        <Button x:Name="BtnEditTeacher" Style="{StaticResource ObecWarningButton}" Margin="0,0,8,4" Click="BtnEditTeacher_Click">
-                            <StackPanel Orientation="Horizontal">
-                                <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconEdit}"/>
-                                <TextBlock Text="แก้ไข" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Button>
-                        <Button x:Name="BtnDeleteTeacher" Style="{StaticResource ObecDangerButton}" Margin="0,0,22,4" Click="BtnDeleteTeacher_Click">
-                            <StackPanel Orientation="Horizontal">
-                                <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconDelete}"/>
-                                <TextBlock Text="ลบ" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Button>
+                <!-- แท็บที่ 2: รายวิชา -->
+                <TabItem FontSize="13" FontWeight="Bold">
+                    <TabItem.Header>
+                        <StackPanel Orientation="Horizontal" Margin="4,2">
+                            <Path Width="14" Height="14" Stretch="Uniform" Data="{StaticResource IconBook}" Fill="{StaticResource ObecNavyBrush}" Margin="0,0,6,0"/>
+                            <TextBlock Text="2. ข้อมูลรายวิชา" Foreground="{StaticResource ObecNavyBrush}"/>
+                        </StackPanel>
+                    </TabItem.Header>
+                    <Grid Margin="10">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
 
-                        <Button x:Name="BtnTemplateTeacher" Style="{StaticResource ObecPrimaryButton}" Margin="0,0,8,4" Click="BtnTemplateTeacher_Click">
-                            <StackPanel Orientation="Horizontal">
-                                <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconDownload}"/>
-                                <TextBlock Text="โหลดเทมเพลต Excel" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Button>
-                        <Button x:Name="BtnImportTeacher" Style="{StaticResource ObecPurpleButton}" Margin="0,0,0,4" Click="BtnImportTeacher_Click">
-                            <StackPanel Orientation="Horizontal">
-                                <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconUpload}"/>
-                                <TextBlock Text="นำเข้าจาก Excel" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Button>
-                    </WrapPanel>
+                        <WrapPanel Grid.Row="0" Margin="0,0,0,10" VerticalAlignment="Center">
+                            <TextBlock Text="กรองกลุ่มสาระฯ:" FontSize="12" FontWeight="Bold" Foreground="{StaticResource ObecNavyBrush}" VerticalAlignment="Center" Margin="0,0,6,4"/>
+                            <ComboBox x:Name="CmbFilterGroup" Style="{StaticResource ObecComboBox}" Width="220" Margin="0,0,14,4" SelectionChanged="CmbFilterGroup_SelectionChanged"/>
 
-                    <DataGrid x:Name="DgTeachers" Grid.Row="1" Style="{StaticResource ObecDataGrid}">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="รหัสประจำตัว (Username)" Binding="{Binding TeacherId}" Width="180"/>
-                            <DataGridTextColumn Header="ชื่อ-นามสกุล" Binding="{Binding TeacherName}" Width="*"/>
-                            <DataGridTextColumn Header="สถานะรหัสผ่าน" Binding="{Binding PasswordDisplay}" Width="180"/>
-                        </DataGrid.Columns>
-                    </DataGrid>
-                </Grid>
-            </TabItem>
+                            <Button x:Name="BtnAddSubject" Style="{StaticResource ObecSuccessButton}" Margin="0,0,8,4" Click="BtnAddSubject_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconPlus}"/>
+                                    <TextBlock Text="เพิ่มวิชา" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="BtnEditSubject" Style="{StaticResource ObecWarningButton}" Margin="0,0,8,4" Click="BtnEditSubject_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconEdit}"/>
+                                    <TextBlock Text="แก้ไข" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="BtnDeleteSubject" Style="{StaticResource ObecDangerButton}" Margin="0,0,16,4" Click="BtnDeleteSubject_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconDelete}"/>
+                                    <TextBlock Text="ลบ" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
 
-            <!-- แท็บที่ 3: นักเรียน -->
-            <TabItem FontSize="13" FontWeight="Bold">
-                <TabItem.Header>
-                    <StackPanel Orientation="Horizontal" Margin="4,2">
-                        <Path Width="14" Height="14" Stretch="Uniform" Data="{StaticResource IconSchool}" Fill="{StaticResource ObecNavyBrush}" Margin="0,0,6,0"/>
-                        <TextBlock Text="3. ข้อมูลนักเรียน" Foreground="{StaticResource ObecNavyBrush}"/>
-                    </StackPanel>
-                </TabItem.Header>
-                <Grid Margin="10">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
-                    </Grid.RowDefinitions>
+                            <Button x:Name="BtnTemplateSubject" Style="{StaticResource ObecPrimaryButton}" Margin="0,0,8,4" Click="BtnTemplateSubject_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconDownload}"/>
+                                    <TextBlock Text="โหลดเทมเพลต Excel" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="BtnImportSubject" Style="{StaticResource ObecPurpleButton}" Margin="0,0,0,4" Click="BtnImportSubject_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconUpload}"/>
+                                    <TextBlock Text="นำเข้าจาก Excel" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                        </WrapPanel>
 
-                    <WrapPanel Grid.Row="0" Margin="0,0,0,10">
-                        <Button x:Name="BtnAddStudent" Style="{StaticResource ObecSuccessButton}" Margin="0,0,8,4" Click="BtnAddStudent_Click">
-                            <StackPanel Orientation="Horizontal">
-                                <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconPlus}"/>
-                                <TextBlock Text="เพิ่มนักเรียน" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Button>
-                        <Button x:Name="BtnEditStudent" Style="{StaticResource ObecWarningButton}" Margin="0,0,8,4" Click="BtnEditStudent_Click">
-                            <StackPanel Orientation="Horizontal">
-                                <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconEdit}"/>
-                                <TextBlock Text="แก้ไข" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Button>
-                        <Button x:Name="BtnDeleteStudent" Style="{StaticResource ObecDangerButton}" Margin="0,0,22,4" Click="BtnDeleteStudent_Click">
-                            <StackPanel Orientation="Horizontal">
-                                <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconDelete}"/>
-                                <TextBlock Text="ลบ" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Button>
+                        <DataGrid x:Name="DgSubjects" Grid.Row="1" Style="{StaticResource ObecDataGrid}">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="กลุ่มสาระการเรียนรู้" Binding="{Binding GroupName}" Width="210"/>
+                                <DataGridTextColumn Header="รหัสวิชา" Binding="{Binding SubjectCode}" Width="110"/>
+                                <DataGridTextColumn Header="ชื่อรายวิชา" Binding="{Binding SubjectName}" Width="*"/>
+                                <DataGridTextColumn Header="ประเภท" Binding="{Binding SubjectType}" Width="105"/>
+                                <DataGridTextColumn Header="หน่วยกิต" Binding="{Binding CreditsDisplay}" Width="80"/>
+                                <DataGridTextColumn Header="ระดับชั้น" Binding="{Binding Level}" Width="90"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Grid>
+                </TabItem>
 
-                        <Button x:Name="BtnTemplateStudent" Style="{StaticResource ObecPrimaryButton}" Margin="0,0,8,4" Click="BtnTemplateStudent_Click">
-                            <StackPanel Orientation="Horizontal">
-                                <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconDownload}"/>
-                                <TextBlock Text="โหลดเทมเพลต Excel" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Button>
-                        <Button x:Name="BtnImportStudent" Style="{StaticResource ObecPurpleButton}" Margin="0,0,0,4" Click="BtnImportStudent_Click">
-                            <StackPanel Orientation="Horizontal">
-                                <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconUpload}"/>
-                                <TextBlock Text="นำเข้าจาก Excel" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Button>
-                    </WrapPanel>
+                <!-- แท็บที่ 3: ครูผู้สอน -->
+                <TabItem FontSize="13" FontWeight="Bold">
+                    <TabItem.Header>
+                        <StackPanel Orientation="Horizontal" Margin="4,2">
+                            <Path Width="14" Height="14" Stretch="Uniform" Data="{StaticResource IconTeacher}" Fill="{StaticResource ObecNavyBrush}" Margin="0,0,6,0"/>
+                            <TextBlock Text="3. ข้อมูลครูผู้สอน" Foreground="{StaticResource ObecNavyBrush}"/>
+                        </StackPanel>
+                    </TabItem.Header>
+                    <Grid Margin="10">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
 
-                    <DataGrid x:Name="DgStudents" Grid.Row="1" Style="{StaticResource ObecDataGrid}">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="เลขบัตร ปชช." Binding="{Binding CitizenId}" Width="140"/>
-                            <DataGridTextColumn Header="รหัสนักเรียน" Binding="{Binding StudentId}" Width="120"/>
-                            <DataGridTextColumn Header="ชื่อ-นามสกุล" Binding="{Binding StudentName}" Width="*"/>
-                            <DataGridTextColumn Header="ระดับชั้น" Binding="{Binding Level}" Width="100"/>
-                            <DataGridTextColumn Header="ห้อง" Binding="{Binding Room}" Width="80"/>
-                        </DataGrid.Columns>
-                    </DataGrid>
-                </Grid>
-            </TabItem>
-        </TabControl>
+                        <WrapPanel Grid.Row="0" Margin="0,0,0,10">
+                            <Button x:Name="BtnAddTeacher" Style="{StaticResource ObecSuccessButton}" Margin="0,0,8,4" Click="BtnAddTeacher_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconPlus}"/>
+                                    <TextBlock Text="เพิ่มครูผู้สอน" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="BtnEditTeacher" Style="{StaticResource ObecWarningButton}" Margin="0,0,8,4" Click="BtnEditTeacher_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconEdit}"/>
+                                    <TextBlock Text="แก้ไข" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="BtnDeleteTeacher" Style="{StaticResource ObecDangerButton}" Margin="0,0,22,4" Click="BtnDeleteTeacher_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconDelete}"/>
+                                    <TextBlock Text="ลบ" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+
+                            <Button x:Name="BtnTemplateTeacher" Style="{StaticResource ObecPrimaryButton}" Margin="0,0,8,4" Click="BtnTemplateTeacher_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconDownload}"/>
+                                    <TextBlock Text="โหลดเทมเพลต Excel" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="BtnImportTeacher" Style="{StaticResource ObecPurpleButton}" Margin="0,0,0,4" Click="BtnImportTeacher_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconUpload}"/>
+                                    <TextBlock Text="นำเข้าจาก Excel" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                        </WrapPanel>
+
+                        <DataGrid x:Name="DgTeachers" Grid.Row="1" Style="{StaticResource ObecDataGrid}">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="รหัสประจำตัว (Username)" Binding="{Binding TeacherId}" Width="180"/>
+                                <DataGridTextColumn Header="ชื่อ-นามสกุล" Binding="{Binding TeacherName}" Width="*"/>
+                                <DataGridTextColumn Header="สถานะรหัสผ่าน" Binding="{Binding PasswordDisplay}" Width="180"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Grid>
+                </TabItem>
+
+                <!-- แท็บที่ 4: นักเรียน -->
+                <TabItem FontSize="13" FontWeight="Bold">
+                    <TabItem.Header>
+                        <StackPanel Orientation="Horizontal" Margin="4,2">
+                            <Path Width="14" Height="14" Stretch="Uniform" Data="{StaticResource IconSchool}" Fill="{StaticResource ObecNavyBrush}" Margin="0,0,6,0"/>
+                            <TextBlock Text="4. ข้อมูลนักเรียน" Foreground="{StaticResource ObecNavyBrush}"/>
+                        </StackPanel>
+                    </TabItem.Header>
+                    <Grid Margin="10">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+
+                        <WrapPanel Grid.Row="0" Margin="0,0,0,10">
+                            <Button x:Name="BtnAddStudent" Style="{StaticResource ObecSuccessButton}" Margin="0,0,8,4" Click="BtnAddStudent_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconPlus}"/>
+                                    <TextBlock Text="เพิ่มนักเรียน" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="BtnEditStudent" Style="{StaticResource ObecWarningButton}" Margin="0,0,8,4" Click="BtnEditStudent_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconEdit}"/>
+                                    <TextBlock Text="แก้ไข" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="BtnDeleteStudent" Style="{StaticResource ObecDangerButton}" Margin="0,0,22,4" Click="BtnDeleteStudent_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconDelete}"/>
+                                    <TextBlock Text="ลบ" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+
+                            <Button x:Name="BtnTemplateStudent" Style="{StaticResource ObecPrimaryButton}" Margin="0,0,8,4" Click="BtnTemplateStudent_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconDownload}"/>
+                                    <TextBlock Text="โหลดเทมเพลต Excel" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="BtnImportStudent" Style="{StaticResource ObecPurpleButton}" Margin="0,0,0,4" Click="BtnImportStudent_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconUpload}"/>
+                                    <TextBlock Text="นำเข้าจาก Excel" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                        </WrapPanel>
+
+                        <DataGrid x:Name="DgStudents" Grid.Row="1" Style="{StaticResource ObecDataGrid}">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="เลขบัตร ปชช." Binding="{Binding CitizenId}" Width="140"/>
+                                <DataGridTextColumn Header="รหัสนักเรียน" Binding="{Binding StudentId}" Width="120"/>
+                                <DataGridTextColumn Header="ชื่อ-นามสกุล" Binding="{Binding StudentName}" Width="*"/>
+                                <DataGridTextColumn Header="ระดับชั้น" Binding="{Binding Level}" Width="100"/>
+                                <DataGridTextColumn Header="ห้อง" Binding="{Binding Room}" Width="80"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Grid>
+                </TabItem>
+            </TabControl>
+        </Grid>
     </Border>
 </UserControl>

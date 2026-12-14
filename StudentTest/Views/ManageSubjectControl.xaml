@@ -58,10 +58,17 @@
                         <TextBox x:Name="TxtTotalQuestions" Style="{StaticResource ObecTextBox}" Width="90" Text="50" HorizontalContentAlignment="Center"/>
                     </StackPanel>
 
-                    <Button x:Name="BtnSaveSubject" Style="{StaticResource ObecPrimaryButton}" Margin="0,18,0,6" Click="BtnSaveSubject_Click">
+                    <Button x:Name="BtnSaveSubject" Style="{StaticResource ObecPrimaryButton}" Margin="0,18,8,6" Click="BtnSaveSubject_Click">
                         <StackPanel Orientation="Horizontal">
                             <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconPlus}"/>
                             <TextBlock Text="เพิ่มรายวิชา" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+
+                    <Button x:Name="BtnImportFromReg" Style="{StaticResource ObecSuccessButton}" Margin="0,18,0,6" Click="BtnImportFromReg_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconList}"/>
+                            <TextBlock Text="ดึงวิชาจากลงทะเบียนเรียน" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
                 </WrapPanel>

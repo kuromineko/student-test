@@ -52,10 +52,40 @@ namespace StudentTest.Services
                     FullName TEXT
                 );
 
+                CREATE TABLE IF NOT EXISTS SubjectGroups (
+                    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    GroupCode TEXT NOT NULL UNIQUE,
+                    GroupName TEXT NOT NULL,
+                    SortOrder INTEGER NOT NULL DEFAULT 0,
+                    CreatedAt TEXT NOT NULL DEFAULT ''
+                );
+
                 CREATE TABLE IF NOT EXISTS Subjects (
                     SubjectCode TEXT PRIMARY KEY,
                     SubjectName TEXT NOT NULL,
-                    Level TEXT NOT NULL
+                    Level TEXT NOT NULL,
+                    GroupId INTEGER NOT NULL DEFAULT 0,
+                    SubjectType TEXT NOT NULL DEFAULT 'พื้นฐาน',
+                    Credits REAL NOT NULL DEFAULT 1.0
+                );
+
+                CREATE TABLE IF NOT EXISTS CourseRegistrations (
+                    Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    Semester TEXT NOT NULL DEFAULT '1',
+                    AcademicYear TEXT NOT NULL DEFAULT '',
+                    ClassLevel TEXT NOT NULL DEFAULT '',
+                    Room TEXT NOT NULL DEFAULT '',
+                    SubjectCode TEXT NOT NULL,
+                    SubjectName TEXT NOT NULL DEFAULT '',
+                    GroupId INTEGER NOT NULL DEFAULT 0,
+                    GroupName TEXT NOT NULL DEFAULT '',
+                    SubjectType TEXT NOT NULL DEFAULT 'พื้นฐาน',
+                    Credits REAL NOT NULL DEFAULT 1.0,
+                    TeacherCode TEXT NOT NULL DEFAULT '',
+                    TeacherName TEXT NOT NULL DEFAULT '',
+                    Classroom TEXT NOT NULL DEFAULT '',
+                    CreatedAt TEXT NOT NULL DEFAULT '',
+                    UNIQUE(Semester, AcademicYear, ClassLevel, Room, SubjectCode)
                 );
 
                 CREATE TABLE IF NOT EXISTS Teachers (
@@ -238,6 +268,8 @@ namespace StudentTest.Services
                 CREATE INDEX IF NOT EXISTS idx_tt_teacher ON ClassTimetables(Semester, AcademicYear, TeacherCode);
                 CREATE INDEX IF NOT EXISTS idx_att_subj ON AttendanceRecords(SubjectCode, AttendDate);
                 CREATE INDEX IF NOT EXISTS idx_grade_rec_stu ON GradeRecords(StudentId);
+                CREATE INDEX IF NOT EXISTS idx_creg_class ON CourseRegistrations(Semester, AcademicYear, ClassLevel, Room);
+                CREATE INDEX IF NOT EXISTS idx_creg_teacher ON CourseRegistrations(Semester, AcademicYear, TeacherCode);
 
                 CREATE TABLE IF NOT EXISTS PromotionLogs (
                     Id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -262,6 +294,12 @@ namespace StudentTest.Services
             EnsureColumn(connection, "ExamResults", "ProjectId", "INTEGER NOT NULL DEFAULT 0");
             EnsureColumn(connection, "ExamResults", "ImportedDate", "DATETIME");
             EnsureColumn(connection, "Students", "CitizenId", "TEXT");
+            EnsureColumn(connection, "Subjects", "GroupId", "INTEGER NOT NULL DEFAULT 0");
+            EnsureColumn(connection, "Subjects", "SubjectType", "TEXT NOT NULL DEFAULT 'พื้นฐาน'");
+            EnsureColumn(connection, "Subjects", "Credits", "REAL NOT NULL DEFAULT 1.0");
+
+            SeedDefaultSubjectGroups(connection);
+            BackfillSubjectGroups(connection);
 
             // รองรับตาราง Teachers เวอร์ชันเก่าที่เคยสร้างด้วย (TeacherId TEXT, TeacherName TEXT, Password TEXT)
             var teacherColumns = GetTableColumns(connection, "Teachers");
@@ -307,6 +345,120 @@ namespace StudentTest.Services
                 using var alterCmd = new SqliteCommand($"ALTER TABLE {tableName} ADD COLUMN {columnName} {columnDefinition};", connection);
                 alterCmd.ExecuteNonQuery();
             }
+        }
+
+        private static void SeedDefaultSubjectGroups(SqliteConnection connection)
+        {
+            using var cntCmd = new SqliteCommand("SELECT COUNT(*) FROM SubjectGroups;", connection);
+            long count = Convert.ToInt64(cntCmd.ExecuteScalar() ?? 0);
+            if (count > 0) return;
+
+            var defaults = new (string Code, string Name, int Order)[]
+            {
+                ("01", "ภาษาไทย", 1),
+                ("02", "คณิตศาสตร์", 2),
+                ("03", "วิทยาศาสตร์และเทคโนโลยี", 3),
+                ("04", "สังคมศึกษา ศาสนา และวัฒนธรรม", 4),
+                ("05", "สุขศึกษาและพลศึกษา", 5),
+                ("06", "ศิลปะ", 6),
+                ("07", "การงานอาชีพ", 7),
+                ("08", "ภาษาต่างประเทศ", 8),
+                ("09", "กิจกรรมพัฒนาผู้เรียน / อื่นๆ", 9),
+            };
+            string now = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
+            foreach (var d in defaults)
+            {
+                using var ins = new SqliteCommand(
+                    "INSERT OR IGNORE INTO SubjectGroups (GroupCode, GroupName, SortOrder, CreatedAt) VALUES (@c, @n, @o, @t);",
+                    connection);
+                ins.Parameters.AddWithValue("@c", d.Code);
+                ins.Parameters.AddWithValue("@n", d.Name);
+                ins.Parameters.AddWithValue("@o", d.Order);
+                ins.Parameters.AddWithValue("@t", now);
+                ins.ExecuteNonQuery();
+            }
+        }
+
+        public static string GuessGroupCodeBySubjectCode(string? subjectCode)
+        {
+            string s = (subjectCode ?? string.Empty).Trim();
+            if (string.IsNullOrEmpty(s)) return string.Empty;
+            char ch = s[0];
+            return ch switch
+            {
+                'ท' => "01",
+                'ค' => "02",
+                'ว' => "03",
+                'ส' => "04",
+                'พ' => "05",
+                'ศ' => "06",
+                'ง' => "07",
+                'อ' or 'จ' or 'ฝ' or 'ญ' => "08",
+                'ก' => "09",
+                _ => string.Empty
+            };
+        }
+
+        public static int GuessSubjectGroupIdByCode(SqliteConnection connection, string? subjectCode)
+        {
+            string gCode = GuessGroupCodeBySubjectCode(subjectCode);
+            if (string.IsNullOrEmpty(gCode)) return 0;
+            using var cmd = new SqliteCommand("SELECT Id FROM SubjectGroups WHERE GroupCode = @c LIMIT 1;", connection);
+            cmd.Parameters.AddWithValue("@c", gCode);
+            object? val = cmd.ExecuteScalar();
+            return val != null && val != DBNull.Value ? Convert.ToInt32(val) : 0;
+        }
+
+        private static void BackfillSubjectGroups(SqliteConnection connection)
+        {
+            var pending = new List<string>();
+            using (var cmd = new SqliteCommand("SELECT SubjectCode FROM Subjects WHERE COALESCE(GroupId, 0) = 0;", connection))
+            using (var r = cmd.ExecuteReader())
+            {
+                while (r.Read())
+                {
+                    string sc = r["SubjectCode"]?.ToString() ?? string.Empty;
+                    if (!string.IsNullOrWhiteSpace(sc)) pending.Add(sc);
+                }
+            }
+            foreach (var sc in pending)
+            {
+                int gid = GuessSubjectGroupIdByCode(connection, sc);
+                if (gid > 0)
+                {
+                    using var upd = new SqliteCommand("UPDATE Subjects SET GroupId = @gid WHERE SubjectCode = @sc;", connection);
+                    upd.Parameters.AddWithValue("@gid", gid);
+                    upd.Parameters.AddWithValue("@sc", sc);
+                    upd.ExecuteNonQuery();
+                }
+            }
+        }
+
+        public static List<StudentTest.Models.SubjectGroupModel> GetSubjectGroups(string dbPath)
+        {
+            var list = new List<StudentTest.Models.SubjectGroupModel>();
+            using var conn = new SqliteConnection($"Data Source={dbPath}");
+            conn.Open();
+            EnsureSchema(conn);
+            string sql = @"
+                SELECT g.Id, g.GroupCode, g.GroupName, g.SortOrder,
+                       (SELECT COUNT(*) FROM Subjects s WHERE s.GroupId = g.Id) AS SubjectCount
+                FROM SubjectGroups g
+                ORDER BY g.SortOrder ASC, g.GroupCode ASC, g.Id ASC;";
+            using var cmd = new SqliteCommand(sql, conn);
+            using var r = cmd.ExecuteReader();
+            while (r.Read())
+            {
+                list.Add(new StudentTest.Models.SubjectGroupModel
+                {
+                    Id = Convert.ToInt32(r["Id"]),
+                    GroupCode = r["GroupCode"]?.ToString() ?? string.Empty,
+                    GroupName = r["GroupName"]?.ToString() ?? string.Empty,
+                    SortOrder = Convert.ToInt32(r["SortOrder"]),
+                    SubjectCount = Convert.ToInt32(r["SubjectCount"])
+                });
+            }
+            return list;
         }
 
         public static string GetBackupDirectory(string masterDbPath)
@@ -562,24 +714,28 @@ namespace StudentTest.Services
                     cmd.ExecuteNonQuery();
                 }
 
-                // 7. เก็บเฉพาะตารางสอน, เช็คชื่อ, เก็บคะแนน/เกรด, ตารางสอบ และประกาศที่เกี่ยวข้องกับครูคนนี้
+                // 7. เก็บเฉพาะตารางสอน, ลงทะเบียนเรียน, เช็คชื่อ, เก็บคะแนน/เกรด, ตารางสอบ และประกาศที่เกี่ยวข้องกับครูคนนี้
                 if (!string.IsNullOrWhiteSpace(teacherCode))
                 {
                     using var cmdTt = new SqliteCommand("DELETE FROM ClassTimetables WHERE TeacherCode != @tc;", connection);
                     cmdTt.Parameters.AddWithValue("@tc", teacherCode.Trim());
                     cmdTt.ExecuteNonQuery();
+
+                    using var cmdCr = new SqliteCommand("DELETE FROM CourseRegistrations WHERE TeacherCode != @tc;", connection);
+                    cmdCr.Parameters.AddWithValue("@tc", teacherCode.Trim());
+                    cmdCr.ExecuteNonQuery();
                 }
 
-                using (var cmdAtt = new SqliteCommand("DELETE FROM AttendanceRecords WHERE SubjectCode NOT IN (SELECT DISTINCT SubjectCode FROM ExamSubjects);", connection))
+                using (var cmdAtt = new SqliteCommand("DELETE FROM AttendanceRecords WHERE SubjectCode NOT IN (SELECT DISTINCT SubjectCode FROM ExamSubjects UNION SELECT DISTINCT SubjectCode FROM CourseRegistrations);", connection))
                 {
                     cmdAtt.ExecuteNonQuery();
                 }
 
-                using (var cmdGr = new SqliteCommand("DELETE FROM GradeRecords WHERE StructureId NOT IN (SELECT Id FROM GradeStructures WHERE SubjectCode IN (SELECT DISTINCT SubjectCode FROM ExamSubjects));", connection))
+                using (var cmdGr = new SqliteCommand("DELETE FROM GradeRecords WHERE StructureId NOT IN (SELECT Id FROM GradeStructures WHERE SubjectCode IN (SELECT DISTINCT SubjectCode FROM ExamSubjects UNION SELECT DISTINCT SubjectCode FROM CourseRegistrations));", connection))
                 {
                     cmdGr.ExecuteNonQuery();
                 }
-                using (var cmdGs = new SqliteCommand("DELETE FROM GradeStructures WHERE SubjectCode NOT IN (SELECT DISTINCT SubjectCode FROM ExamSubjects);", connection))
+                using (var cmdGs = new SqliteCommand("DELETE FROM GradeStructures WHERE SubjectCode NOT IN (SELECT DISTINCT SubjectCode FROM ExamSubjects UNION SELECT DISTINCT SubjectCode FROM CourseRegistrations);", connection))
                 {
                     cmdGs.ExecuteNonQuery();
                 }
@@ -718,6 +874,28 @@ namespace StudentTest.Services
                 CREATE TABLE PortalSettings (
                     SettingKey TEXT PRIMARY KEY,
                     SettingValue TEXT NOT NULL DEFAULT ''
+                );
+
+                CREATE TABLE SubjectGroups (
+                    GroupCode TEXT NOT NULL UNIQUE,
+                    GroupName TEXT NOT NULL,
+                    SortOrder INTEGER NOT NULL DEFAULT 0,
+                    CreatedAt TEXT NOT NULL DEFAULT ''
+                );
+
+                CREATE TABLE CourseRegistrations (
+                    Semester TEXT NOT NULL,
+                    AcademicYear TEXT NOT NULL,
+                    ClassLevel TEXT NOT NULL,
+                    Room TEXT NOT NULL DEFAULT '',
+                    SubjectCode TEXT NOT NULL,
+                    SubjectName TEXT NOT NULL DEFAULT '',
+                    GroupName TEXT NOT NULL DEFAULT '',
+                    SubjectType TEXT NOT NULL DEFAULT 'พื้นฐาน',
+                    Credits REAL NOT NULL DEFAULT 1.0,
+                    TeacherName TEXT NOT NULL DEFAULT '',
+                    Classroom TEXT NOT NULL DEFAULT '',
+                    CreatedAt TEXT NOT NULL DEFAULT ''
                 );
 
                 CREATE TABLE Announcements (
@@ -986,7 +1164,43 @@ namespace StudentTest.Services
                 }
             }
 
-            // 7. ส่งออกข้อมูลวิชาการสาธารณะสำหรับเว็บ (ตั้งค่าเวลาคาบ, ประกาศ, ตารางเรียน, ตารางสอบ, เวลาเรียน และเกรด ปพ.5 ที่อนุมัติแล้ว)
+            // 7. ส่งออกข้อมูลวิชาการสาธารณะสำหรับเว็บ (ตั้งค่าเวลาคาบ, กลุ่มสาระ, ลงทะเบียนเรียนรายห้อง, ประกาศ, ตารางเรียน, ตารางสอบ, เวลาเรียน และเกรด ปพ.5 ที่อนุมัติแล้ว)
+            using (var cmd = new SqliteCommand("SELECT GroupCode, GroupName, SortOrder, CreatedAt FROM SubjectGroups ORDER BY SortOrder ASC, GroupCode ASC", src))
+            using (var reader = cmd.ExecuteReader())
+            {
+                while (reader.Read())
+                {
+                    using var ins = new SqliteCommand("INSERT INTO SubjectGroups (GroupCode, GroupName, SortOrder, CreatedAt) VALUES (@c, @n, @o, @dt)", dst, transaction);
+                    ins.Parameters.AddWithValue("@c", reader["GroupCode"]?.ToString() ?? string.Empty);
+                    ins.Parameters.AddWithValue("@n", reader["GroupName"]?.ToString() ?? string.Empty);
+                    ins.Parameters.AddWithValue("@o", Convert.ToInt32(reader["SortOrder"]));
+                    ins.Parameters.AddWithValue("@dt", reader["CreatedAt"]?.ToString() ?? string.Empty);
+                    ins.ExecuteNonQuery();
+                }
+            }
+
+            using (var cmd = new SqliteCommand("SELECT Semester, AcademicYear, ClassLevel, Room, SubjectCode, SubjectName, GroupName, SubjectType, Credits, TeacherName, Classroom, CreatedAt FROM CourseRegistrations", src))
+            using (var reader = cmd.ExecuteReader())
+            {
+                while (reader.Read())
+                {
+                    using var ins = new SqliteCommand("INSERT INTO CourseRegistrations (Semester, AcademicYear, ClassLevel, Room, SubjectCode, SubjectName, GroupName, SubjectType, Credits, TeacherName, Classroom, CreatedAt) VALUES (@s,@y,@lv,@rm,@sc,@sn,@gn,@st,@cr,@tn,@cl,@dt)", dst, transaction);
+                    ins.Parameters.AddWithValue("@s", reader["Semester"]?.ToString() ?? "1");
+                    ins.Parameters.AddWithValue("@y", reader["AcademicYear"]?.ToString() ?? string.Empty);
+                    ins.Parameters.AddWithValue("@lv", reader["ClassLevel"]?.ToString() ?? string.Empty);
+                    ins.Parameters.AddWithValue("@rm", reader["Room"]?.ToString() ?? string.Empty);
+                    ins.Parameters.AddWithValue("@sc", reader["SubjectCode"]?.ToString() ?? string.Empty);
+                    ins.Parameters.AddWithValue("@sn", reader["SubjectName"]?.ToString() ?? string.Empty);
+                    ins.Parameters.AddWithValue("@gn", reader["GroupName"]?.ToString() ?? string.Empty);
+                    ins.Parameters.AddWithValue("@st", reader["SubjectType"]?.ToString() ?? "พื้นฐาน");
+                    ins.Parameters.AddWithValue("@cr", Convert.ToDouble(reader["Credits"]));
+                    ins.Parameters.AddWithValue("@tn", reader["TeacherName"]?.ToString() ?? string.Empty);
+                    ins.Parameters.AddWithValue("@cl", reader["Classroom"]?.ToString() ?? string.Empty);
+                    ins.Parameters.AddWithValue("@dt", reader["CreatedAt"]?.ToString() ?? string.Empty);
+                    ins.ExecuteNonQuery();
+                }
+            }
+
             using (var cmd = new SqliteCommand("SELECT SettingKey, SettingValue FROM PortalSettings WHERE SettingKey IN ('TimetableConfig','SignerName','SignerTitle','DirectorName','DirectorTitle')", src))
             using (var reader = cmd.ExecuteReader())
             {

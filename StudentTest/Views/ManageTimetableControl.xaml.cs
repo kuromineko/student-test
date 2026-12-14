@@ -20,7 +20,23 @@ namespace StudentTest.Views
         {
             public string Code { get; set; } = string.Empty;
             public string Name { get; set; } = string.Empty;
-            public string Display => string.IsNullOrEmpty(Code) ? Name : $"{Code} — {Name}";
+            public string TeacherCode { get; set; } = string.Empty;
+            public string TeacherName { get; set; } = string.Empty;
+            public string Classroom { get; set; } = string.Empty;
+            public bool IsRegistered { get; set; }
+            public string Display
+            {
+                get
+                {
+                    if (string.IsNullOrEmpty(Code)) return Name;
+                    if (IsRegistered)
+                    {
+                        string tPart = string.IsNullOrWhiteSpace(TeacherName) ? "" : $" — {TeacherName}";
+                        return $"[ลงทะเบียน] {Code} {Name}{tPart}";
+                    }
+                    return $"{Code} — {Name}";
+                }
+            }
             public override string ToString() => Display;
         }
 
@@ -283,12 +299,90 @@ namespace StudentTest.Views
             MessageBox.Show($"บันทึกโครงสร้างเวลาเรียน ({count} คาบ · เริ่ม {newPeriods["1"][0]} น.) เรียบร้อยแล้ว", "บันทึกสำเร็จ", MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
+        private void RefreshSubjectPickerForRoom()
+        {
+            string sem = TxtSemester.Text.Trim();
+            string yr = TxtYear.Text.Trim();
+            string lvl = (CmbLevel.Text ?? string.Empty).Trim();
+            string rm = TxtRoom.Text.Trim();
+
+            CmbSubjectPick.Items.Clear();
+            CmbSubjectPick.Items.Add(new PickItem { Code = "", Name = "-- เลือกรายวิชาหรือพิมพ์เอง --" });
+
+            var regCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                using var conn = new SqliteConnection($"Data Source={_dbPath}");
+                conn.Open();
+
+                using (var cmd = new SqliteCommand(@"
+                    SELECT r.SubjectCode, r.SubjectName, r.TeacherCode, r.TeacherName, r.Classroom
+                    FROM CourseRegistrations r
+                    LEFT JOIN SubjectGroups g ON g.Id = r.GroupId
+                    WHERE r.Semester=@s AND r.AcademicYear=@y AND r.ClassLevel=@lv AND r.Room=@rm
+                    ORDER BY COALESCE(g.SortOrder, 999) ASC, r.SubjectCode ASC", conn))
+                {
+                    cmd.Parameters.AddWithValue("@s", sem);
+                    cmd.Parameters.AddWithValue("@y", yr);
+                    cmd.Parameters.AddWithValue("@lv", lvl);
+                    cmd.Parameters.AddWithValue("@rm", rm);
+                    using var r = cmd.ExecuteReader();
+                    while (r.Read())
+                    {
+                        string sc = r["SubjectCode"]?.ToString() ?? "";
+                        regCodes.Add(sc);
+                        CmbSubjectPick.Items.Add(new PickItem
+                        {
+                            Code = sc,
+                            Name = r["SubjectName"]?.ToString() ?? "",
+                            TeacherCode = r["TeacherCode"]?.ToString() ?? "",
+                            TeacherName = r["TeacherName"]?.ToString() ?? "",
+                            Classroom = r["Classroom"]?.ToString() ?? "",
+                            IsRegistered = true
+                        });
+                    }
+                }
+
+                using (var cmd = new SqliteCommand("SELECT SubjectCode, SubjectName FROM Subjects ORDER BY SubjectCode", conn))
+                using (var r = cmd.ExecuteReader())
+                {
+                    while (r.Read())
+                    {
+                        string sc = r["SubjectCode"]?.ToString() ?? "";
+                        if (regCodes.Contains(sc)) continue;
+                        CmbSubjectPick.Items.Add(new PickItem { Code = sc, Name = r["SubjectName"]?.ToString() ?? "" });
+                    }
+                }
+            }
+            catch { }
+
+            CmbSubjectPick.SelectedIndex = 0;
+        }
+
         private void CmbSubjectPick_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (CmbSubjectPick.SelectedItem is PickItem item && !string.IsNullOrEmpty(item.Code))
             {
                 TxtSubjCode.Text = item.Code;
                 TxtSubjName.Text = item.Name;
+                if (item.IsRegistered)
+                {
+                    if (!string.IsNullOrWhiteSpace(item.Classroom))
+                    {
+                        TxtClassroom.Text = item.Classroom;
+                    }
+                    if (!string.IsNullOrWhiteSpace(item.TeacherCode))
+                    {
+                        foreach (PickItem t in CmbTeacher.Items)
+                        {
+                            if (string.Equals(t.Code, item.TeacherCode, StringComparison.OrdinalIgnoreCase))
+                            {
+                                CmbTeacher.SelectedItem = t;
+                                break;
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -296,6 +390,7 @@ namespace StudentTest.Views
 
         private void BuildTimetableGrid()
         {
+            RefreshSubjectPickerForRoom();
             string sem = TxtSemester.Text.Trim();
             string yr = TxtYear.Text.Trim();
             string lvl = (CmbLevel.Text ?? string.Empty).Trim();

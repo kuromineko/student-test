@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -14,6 +15,9 @@ namespace StudentTest.Views
     public partial class ManageDataControl : UserControl
     {
         private readonly string _dbPath;
+        private int _editingGroupId;
+        private bool _suppressFilterChange;
+        private List<SubjectGroupModel> _groups = new();
 
         public ManageDataControl(string dbPath)
         {
@@ -22,6 +26,7 @@ namespace StudentTest.Views
 
             InitializeDatabase();
 
+            LoadGroups();
             LoadSubjects();
             LoadTeachers();
             LoadStudents();
@@ -32,25 +37,221 @@ namespace StudentTest.Views
             SchoolDatabaseService.EnsureSchema(_dbPath);
         }
 
+        private void BtnGoCourseReg_Click(object sender, RoutedEventArgs e)
+        {
+            if (Window.GetWindow(this) is SchoolAdminDashboardWindow win)
+            {
+                win.OpenCourseRegistration();
+            }
+        }
+
+        // ==========================================
+        // แท็บ 1: กลุ่มสาระการเรียนรู้
+        // ==========================================
+        private void LoadGroups()
+        {
+            int prevFilterId = (CmbFilterGroup.SelectedItem as SubjectGroupModel)?.Id ?? 0;
+            _groups = SchoolDatabaseService.GetSubjectGroups(_dbPath);
+            DgGroups.ItemsSource = _groups;
+
+            _suppressFilterChange = true;
+            var filterList = new List<SubjectGroupModel>
+            {
+                new SubjectGroupModel { Id = 0, GroupCode = "", GroupName = "ทุกกลุ่มสาระการเรียนรู้" }
+            };
+            filterList.AddRange(_groups);
+            CmbFilterGroup.ItemsSource = filterList;
+            CmbFilterGroup.SelectedItem = filterList.FirstOrDefault(g => g.Id == prevFilterId) ?? filterList[0];
+            _suppressFilterChange = false;
+        }
+
+        private void DgGroups_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (DgGroups.SelectedItem is SubjectGroupModel g)
+            {
+                _editingGroupId = g.Id;
+                TxtGroupCode.Text = g.GroupCode;
+                TxtGroupName.Text = g.GroupName;
+                TxtGroupOrder.Text = g.SortOrder.ToString();
+                TxtSaveGroupBtn.Text = "อัปเดตกลุ่มสาระฯ";
+            }
+        }
+
+        private void BtnResetGroup_Click(object sender, RoutedEventArgs e)
+        {
+            _editingGroupId = 0;
+            DgGroups.SelectedItem = null;
+            TxtGroupCode.Clear();
+            TxtGroupName.Clear();
+            TxtGroupOrder.Text = (_groups.Count + 1).ToString();
+            TxtSaveGroupBtn.Text = "เพิ่มกลุ่มสาระฯ";
+        }
+
+        private void BtnSaveGroup_Click(object sender, RoutedEventArgs e)
+        {
+            string gCode = TxtGroupCode.Text.Trim();
+            string gName = TxtGroupName.Text.Trim();
+            if (!int.TryParse(TxtGroupOrder.Text.Trim(), out int sortOrder))
+            {
+                sortOrder = _groups.Count + 1;
+            }
+
+            if (string.IsNullOrWhiteSpace(gCode) || string.IsNullOrWhiteSpace(gName))
+            {
+                MessageBox.Show("กรุณากรอกรหัสกลุ่มสาระและชื่อกลุ่มสาระการเรียนรู้ให้ครบถ้วน", "แจ้งเตือน", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            try
+            {
+                using var conn = new SqliteConnection($"Data Source={_dbPath}");
+                conn.Open();
+                if (_editingGroupId > 0)
+                {
+                    using var cmd = new SqliteCommand(
+                        "UPDATE SubjectGroups SET GroupCode = @c, GroupName = @n, SortOrder = @o WHERE Id = @id;", conn);
+                    cmd.Parameters.AddWithValue("@c", gCode);
+                    cmd.Parameters.AddWithValue("@n", gName);
+                    cmd.Parameters.AddWithValue("@o", sortOrder);
+                    cmd.Parameters.AddWithValue("@id", _editingGroupId);
+                    cmd.ExecuteNonQuery();
+
+                    using var syncCr = new SqliteCommand("UPDATE CourseRegistrations SET GroupName = @n WHERE GroupId = @id;", conn);
+                    syncCr.Parameters.AddWithValue("@n", gName);
+                    syncCr.Parameters.AddWithValue("@id", _editingGroupId);
+                    syncCr.ExecuteNonQuery();
+                }
+                else
+                {
+                    using var cmd = new SqliteCommand(
+                        "INSERT INTO SubjectGroups (GroupCode, GroupName, SortOrder, CreatedAt) VALUES (@c, @n, @o, @dt);", conn);
+                    cmd.Parameters.AddWithValue("@c", gCode);
+                    cmd.Parameters.AddWithValue("@n", gName);
+                    cmd.Parameters.AddWithValue("@o", sortOrder);
+                    cmd.Parameters.AddWithValue("@dt", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
+                    cmd.ExecuteNonQuery();
+                }
+
+                BtnResetGroup_Click(sender, e);
+                LoadGroups();
+                LoadSubjects();
+                MessageBox.Show("บันทึกกลุ่มสาระการเรียนรู้เรียบร้อยแล้ว", "สำเร็จ", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (SqliteException ex) when (ex.SqliteErrorCode == 19)
+            {
+                MessageBox.Show($"รหัสกลุ่มสาระ '{gCode}' มีอยู่แล้วในระบบ", "ข้อมูลซ้ำ", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("บันทึกกลุ่มสาระไม่สำเร็จ: " + ex.Message, "ข้อผิดพลาด", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private void BtnDeleteGroup_Click(object sender, RoutedEventArgs e)
+        {
+            if (DgGroups.SelectedItem is not SubjectGroupModel selected)
+            {
+                MessageBox.Show("กรุณาคลิกเลือกกลุ่มสาระการเรียนรู้ที่ต้องการลบก่อนครับ", "แจ้งเตือน", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            var ask = MessageBox.Show(
+                $"ต้องการลบกลุ่มสาระ '{selected.GroupCode} — {selected.GroupName}' ใช่หรือไม่?\n(รายวิชาในกลุ่มนี้จะไม่ถูกลบ แต่จะเปลี่ยนเป็นไม่ระบุกลุ่มสาระ)",
+                "ยืนยันการลบกลุ่มสาระ", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            if (ask != MessageBoxResult.Yes) return;
+
+            try
+            {
+                using var conn = new SqliteConnection($"Data Source={_dbPath}");
+                conn.Open();
+                using (var clr = new SqliteCommand("UPDATE Subjects SET GroupId = 0 WHERE GroupId = @id;", conn))
+                {
+                    clr.Parameters.AddWithValue("@id", selected.Id);
+                    clr.ExecuteNonQuery();
+                }
+                using (var del = new SqliteCommand("DELETE FROM SubjectGroups WHERE Id = @id;", conn))
+                {
+                    del.Parameters.AddWithValue("@id", selected.Id);
+                    del.ExecuteNonQuery();
+                }
+
+                BtnResetGroup_Click(sender, e);
+                LoadGroups();
+                LoadSubjects();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("ลบกลุ่มสาระไม่สำเร็จ: " + ex.Message, "ข้อผิดพลาด", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private void BtnAddSubjInGroup_Click(object sender, RoutedEventArgs e)
+        {
+            int targetGroupId = (DgGroups.SelectedItem as SubjectGroupModel)?.Id ?? 0;
+            var addWindow = new AddSubjectWindow(_dbPath, targetGroupId)
+            {
+                Owner = Window.GetWindow(this)
+            };
+            if (addWindow.ShowDialog() == true)
+            {
+                LoadGroups();
+                if (targetGroupId > 0 && CmbFilterGroup.ItemsSource is List<SubjectGroupModel> list)
+                {
+                    var match = list.FirstOrDefault(g => g.Id == targetGroupId);
+                    if (match != null) CmbFilterGroup.SelectedItem = match;
+                }
+                LoadSubjects();
+                MainTabs.SelectedIndex = 1;
+            }
+        }
+
+        // ==========================================
+        // แท็บ 2: รายวิชา
+        // ==========================================
+        private void CmbFilterGroup_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (!_suppressFilterChange)
+            {
+                LoadSubjects();
+            }
+        }
+
         private void LoadSubjects()
         {
             List<SubjectModel> subjects = new List<SubjectModel>();
+            int filterGroupId = (CmbFilterGroup.SelectedItem as SubjectGroupModel)?.Id ?? 0;
 
             using (var connection = new SqliteConnection($"Data Source={_dbPath}"))
             {
                 connection.Open();
-                string query = "SELECT SubjectCode, SubjectName, Level FROM Subjects ORDER BY SubjectCode";
+                string query = @"
+                    SELECT s.SubjectCode, s.SubjectName, s.Level,
+                           COALESCE(s.GroupId, 0) AS GroupId,
+                           COALESCE(g.GroupName, 'ไม่ระบุกลุ่มสาระฯ') AS GroupName,
+                           COALESCE(s.SubjectType, 'พื้นฐาน') AS SubjectType,
+                           COALESCE(s.Credits, 1.0) AS Credits
+                    FROM Subjects s
+                    LEFT JOIN SubjectGroups g ON g.Id = s.GroupId
+                    WHERE (@gid = 0 OR COALESCE(s.GroupId, 0) = @gid)
+                    ORDER BY COALESCE(g.SortOrder, 999), s.SubjectCode";
                 using (var command = new SqliteCommand(query, connection))
-                using (var reader = command.ExecuteReader())
                 {
-                    while (reader.Read())
+                    command.Parameters.AddWithValue("@gid", filterGroupId);
+                    using (var reader = command.ExecuteReader())
                     {
-                        subjects.Add(new SubjectModel
+                        while (reader.Read())
                         {
-                            SubjectCode = reader["SubjectCode"]?.ToString() ?? string.Empty,
-                            SubjectName = reader["SubjectName"]?.ToString() ?? string.Empty,
-                            Level = reader["Level"]?.ToString() ?? string.Empty
-                        });
+                            subjects.Add(new SubjectModel
+                            {
+                                SubjectCode = reader["SubjectCode"]?.ToString() ?? string.Empty,
+                                SubjectName = reader["SubjectName"]?.ToString() ?? string.Empty,
+                                Level = reader["Level"]?.ToString() ?? string.Empty,
+                                GroupId = Convert.ToInt32(reader["GroupId"]),
+                                GroupName = reader["GroupName"]?.ToString() ?? "ไม่ระบุกลุ่มสาระฯ",
+                                SubjectType = reader["SubjectType"]?.ToString() ?? "พื้นฐาน",
+                                Credits = Convert.ToDouble(reader["Credits"])
+                            });
+                        }
                     }
                 }
             }
@@ -118,13 +319,15 @@ namespace StudentTest.Views
 
         private void BtnAddSubject_Click(object sender, RoutedEventArgs e)
         {
-            AddSubjectWindow addWindow = new AddSubjectWindow(_dbPath)
+            int filterGroupId = (CmbFilterGroup.SelectedItem as SubjectGroupModel)?.Id ?? 0;
+            AddSubjectWindow addWindow = new AddSubjectWindow(_dbPath, filterGroupId)
             {
                 Owner = Window.GetWindow(this)
             };
 
             if (addWindow.ShowDialog() == true)
             {
+                LoadGroups();
                 LoadSubjects();
             }
         }
@@ -152,6 +355,7 @@ namespace StudentTest.Views
                             }
                         }
 
+                        LoadGroups();
                         LoadSubjects();
                         MessageBox.Show("ลบข้อมูลสำเร็จ", "สำเร็จ", MessageBoxButton.OK, MessageBoxImage.Information);
                     }
@@ -178,6 +382,7 @@ namespace StudentTest.Views
 
                 if (editWindow.ShowDialog() == true)
                 {
+                    LoadGroups();
                     LoadSubjects();
                 }
             }
@@ -450,7 +655,7 @@ namespace StudentTest.Views
         }
 
         // ==========================================
-        // ระบบ Excel - ข้อมูลรายวิชา
+        // ระบบ Excel - ข้อมูลรายวิชา (6 คอลัมน์ รองรับไฟล์เก่า 3 คอลัมน์อัตโนมัติ)
         // ==========================================
         private void BtnTemplateSubject_Click(object sender, RoutedEventArgs e)
         {
@@ -463,17 +668,31 @@ namespace StudentTest.Views
                     worksheet.Cell(1, 1).Value = "รหัสวิชา";
                     worksheet.Cell(1, 2).Value = "ชื่อวิชา";
                     worksheet.Cell(1, 3).Value = "ระดับชั้น";
-                    worksheet.Cell(2, 1).Value = "ว31101";
-                    worksheet.Cell(2, 2).Value = "วิทยาศาสตร์พื้นฐาน";
-                    worksheet.Cell(2, 3).Value = "ม.4";
+                    worksheet.Cell(1, 4).Value = "กลุ่มสาระการเรียนรู้ (รหัสหรือชื่อ)";
+                    worksheet.Cell(1, 5).Value = "ประเภทวิชา (พื้นฐาน/เพิ่มเติม/กิจกรรม)";
+                    worksheet.Cell(1, 6).Value = "หน่วยกิต";
 
-                    var header = worksheet.Range("A1:C1");
+                    worksheet.Cell(2, 1).Value = "ท16101";
+                    worksheet.Cell(2, 2).Value = "ภาษาไทยพื้นฐาน";
+                    worksheet.Cell(2, 3).Value = "ป.6";
+                    worksheet.Cell(2, 4).Value = "ภาษาไทย";
+                    worksheet.Cell(2, 5).Value = "พื้นฐาน";
+                    worksheet.Cell(2, 6).Value = 1.0;
+
+                    worksheet.Cell(3, 1).Value = "ว31101";
+                    worksheet.Cell(3, 2).Value = "วิทยาศาสตร์พื้นฐาน";
+                    worksheet.Cell(3, 3).Value = "ม.4";
+                    worksheet.Cell(3, 4).Value = "03";
+                    worksheet.Cell(3, 5).Value = "พื้นฐาน";
+                    worksheet.Cell(3, 6).Value = 1.5;
+
+                    var header = worksheet.Range("A1:F1");
                     header.Style.Font.Bold = true;
                     header.Style.Fill.BackgroundColor = XLColor.LightGray;
                     worksheet.Columns().AdjustToContents();
                     workbook.SaveAs(saveFileDialog.FileName);
                 }
-                MessageBox.Show("ดาวน์โหลดไฟล์เทมเพลตวิชาสำเร็จ!", "สำเร็จ", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show("ดาวน์โหลดไฟล์เทมเพลตรายวิชาสำเร็จ!", "สำเร็จ", MessageBoxButton.OK, MessageBoxImage.Information);
             }
         }
 
@@ -485,6 +704,13 @@ namespace StudentTest.Views
                 try
                 {
                     int successCount = 0, failCount = 0;
+                    var groupLookup = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var g in _groups)
+                    {
+                        if (!string.IsNullOrWhiteSpace(g.GroupCode)) groupLookup[g.GroupCode.Trim()] = g.Id;
+                        if (!string.IsNullOrWhiteSpace(g.GroupName)) groupLookup[g.GroupName.Trim()] = g.Id;
+                    }
+
                     using (var workbook = new XLWorkbook(openFileDialog.FileName))
                     {
                         var worksheet = workbook.Worksheet(1);
@@ -504,15 +730,45 @@ namespace StudentTest.Views
                                 string code = row.Cell(1).GetString().Trim();
                                 string name = row.Cell(2).GetString().Trim();
                                 string level = row.Cell(3).GetString().Trim();
+                                string grpRaw = row.Cell(4).GetString().Trim();
+                                string stype = row.Cell(5).GetString().Trim();
+                                string credRaw = row.Cell(6).GetString().Trim();
+
                                 if (string.IsNullOrEmpty(code) || string.IsNullOrEmpty(name)) continue;
+
+                                int gid = 0;
+                                if (!string.IsNullOrEmpty(grpRaw) && groupLookup.TryGetValue(grpRaw, out int foundId))
+                                {
+                                    gid = foundId;
+                                }
+                                else if (!string.IsNullOrEmpty(grpRaw))
+                                {
+                                    var partial = _groups.FirstOrDefault(g => g.GroupName.Contains(grpRaw, StringComparison.OrdinalIgnoreCase));
+                                    if (partial != null) gid = partial.Id;
+                                }
+                                if (gid == 0)
+                                {
+                                    gid = SchoolDatabaseService.GuessSubjectGroupIdByCode(connection, code);
+                                }
+
+                                if (string.IsNullOrEmpty(stype)) stype = "พื้นฐาน";
+                                if (!double.TryParse(credRaw, NumberStyles.Any, CultureInfo.InvariantCulture, out double credits) || credits < 0)
+                                {
+                                    credits = 1.0;
+                                }
 
                                 try
                                 {
-                                    using (var command = new SqliteCommand("INSERT INTO Subjects (SubjectCode, SubjectName, Level) VALUES (@code, @name, @level)", connection))
+                                    using (var command = new SqliteCommand(
+                                        @"INSERT INTO Subjects (SubjectCode, SubjectName, Level, GroupId, SubjectType, Credits)
+                                          VALUES (@code, @name, @level, @gid, @stype, @credits)", connection))
                                     {
                                         command.Parameters.AddWithValue("@code", code);
                                         command.Parameters.AddWithValue("@name", name);
                                         command.Parameters.AddWithValue("@level", level);
+                                        command.Parameters.AddWithValue("@gid", gid);
+                                        command.Parameters.AddWithValue("@stype", stype);
+                                        command.Parameters.AddWithValue("@credits", credits);
                                         command.ExecuteNonQuery();
                                         successCount++;
                                     }
@@ -522,6 +778,7 @@ namespace StudentTest.Views
                         }
                     }
 
+                    LoadGroups();
                     LoadSubjects();
                     MessageBox.Show($"อัปโหลดสำเร็จ: {successCount} รายการ\nข้ามข้อมูลซ้ำ: {failCount} รายการ", "สรุป", MessageBoxButton.OK, MessageBoxImage.Information);
                 }

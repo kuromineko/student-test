@@ -189,6 +189,108 @@ namespace StudentTest.Views
             }
         }
 
+        private void BtnImportFromReg_Click(object sender, RoutedEventArgs e)
+        {
+            if (!int.TryParse(TxtTotalQuestions.Text.Trim(), out int defaultQuestions) || defaultQuestions <= 0 || defaultQuestions > 100)
+            {
+                defaultQuestions = 50;
+            }
+
+            try
+            {
+                int added = 0;
+                int skipped = 0;
+                using var conn = new SqliteConnection($"Data Source={_dbPath}");
+                conn.Open();
+
+                string sem = "1", yr = string.Empty;
+                using (var pCmd = new SqliteCommand("SELECT Semester, AcademicYear FROM ExamProjects WHERE ProjectId = @pid LIMIT 1", conn))
+                {
+                    pCmd.Parameters.AddWithValue("@pid", _currentProjectId);
+                    using var pr = pCmd.ExecuteReader();
+                    if (pr.Read())
+                    {
+                        sem = pr["Semester"]?.ToString() ?? "1";
+                        yr = pr["AcademicYear"]?.ToString() ?? string.Empty;
+                    }
+                }
+
+                var existing = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                using (var exCmd = new SqliteCommand("SELECT SubjectCode, ClassLevel FROM ExamSubjects WHERE ProjectId = @pid", conn))
+                {
+                    exCmd.Parameters.AddWithValue("@pid", _currentProjectId);
+                    using var er = exCmd.ExecuteReader();
+                    while (er.Read())
+                    {
+                        existing.Add($"{er["SubjectCode"]}|{er["ClassLevel"]}");
+                    }
+                }
+
+                var regs = new List<(string Code, string Name, string Level, string TCode, string TName)>();
+                string regSql = @"
+                    SELECT SubjectCode, MAX(SubjectName) AS SubjectName, ClassLevel,
+                           MAX(TeacherCode) AS TeacherCode, MAX(TeacherName) AS TeacherName
+                    FROM CourseRegistrations
+                    WHERE (@y = '' OR (Semester = @s AND AcademicYear = @y))
+                    GROUP BY SubjectCode, ClassLevel
+                    ORDER BY ClassLevel, SubjectCode";
+                using (var rCmd = new SqliteCommand(regSql, conn))
+                {
+                    rCmd.Parameters.AddWithValue("@s", sem);
+                    rCmd.Parameters.AddWithValue("@y", yr);
+                    using var rr = rCmd.ExecuteReader();
+                    while (rr.Read())
+                    {
+                        regs.Add((
+                            rr["SubjectCode"]?.ToString() ?? string.Empty,
+                            rr["SubjectName"]?.ToString() ?? string.Empty,
+                            rr["ClassLevel"]?.ToString() ?? string.Empty,
+                            rr["TeacherCode"]?.ToString() ?? string.Empty,
+                            rr["TeacherName"]?.ToString() ?? string.Empty
+                        ));
+                    }
+                }
+
+                if (regs.Count == 0)
+                {
+                    MessageBox.Show($"ไม่พบข้อมูลลงทะเบียนเรียนในภาคเรียนที่ {sem}/{yr}\nกรุณาไปกำหนดรายวิชาในเมนู 'ลงทะเบียนเรียนรายห้อง' ก่อนครับ", "ไม่พบข้อมูลลงทะเบียนเรียน", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+
+                using var tx = conn.BeginTransaction();
+                foreach (var r in regs)
+                {
+                    string key = $"{r.Code}|{r.Level}";
+                    if (existing.Contains(key))
+                    {
+                        skipped++;
+                        continue;
+                    }
+                    using var ins = new SqliteCommand(@"
+                        INSERT INTO ExamSubjects (ProjectId, SubjectCode, SubjectName, ClassLevel, TeacherCode, TeacherName, TotalQuestions)
+                        VALUES (@pid, @code, @name, @lvl, @tc, @tn, @tq)", conn, tx);
+                    ins.Parameters.AddWithValue("@pid", _currentProjectId);
+                    ins.Parameters.AddWithValue("@code", r.Code);
+                    ins.Parameters.AddWithValue("@name", r.Name);
+                    ins.Parameters.AddWithValue("@lvl", r.Level);
+                    ins.Parameters.AddWithValue("@tc", r.TCode);
+                    ins.Parameters.AddWithValue("@tn", r.TName);
+                    ins.Parameters.AddWithValue("@tq", defaultQuestions);
+                    ins.ExecuteNonQuery();
+                    existing.Add(key);
+                    added++;
+                }
+                tx.Commit();
+
+                LoadSubjects();
+                MessageBox.Show($"ดึงรายวิชาจากลงทะเบียนเรียนเข้าโครงการสอบสำเร็จ!\n- เพิ่มใหม่: {added} รายวิชา\n- ข้ามวิชาที่มีอยู่แล้ว: {skipped} รายวิชา", "ดึงข้อมูลสำเร็จ", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("ดึงรายวิชาไม่สำเร็จ: " + ex.Message, "ข้อผิดพลาด", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
         private void BtnSaveSubject_Click(object sender, RoutedEventArgs e)
         {
             if (CmbMasterSubject.SelectedItem == null || CmbMasterTeacher.SelectedItem == null)

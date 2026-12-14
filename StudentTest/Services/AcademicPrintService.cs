@@ -974,6 +974,142 @@ namespace StudentTest.Services
             doc.Blocks.Add(frame);
             return doc;
         }
+
+        // =========================================================================
+        // 8. ใบลงทะเบียนรายวิชาเรียนประจำห้อง (แยกตามกลุ่มสาระการเรียนรู้)
+        // =========================================================================
+        public static FlowDocument BuildCourseRegistrationDocument(
+            string dbPath,
+            string semester,
+            string academicYear,
+            string classLevel,
+            string room)
+        {
+            var school = AcademicHelper.GetSchoolHeaderInfo(dbPath);
+            var doc = CreateBaseDoc(landscape: false);
+            string roomLabel = string.IsNullOrWhiteSpace(room) ? classLevel : $"{classLevel}/{room}";
+            AddOfficialHeader(
+                doc,
+                school,
+                $"แบบแสดงรายการลงทะเบียนเรียนรายวิชา — ชั้น {roomLabel}",
+                $"ภาคเรียนที่ {semester} ปีการศึกษา {academicYear}");
+
+            var items = new List<(string GroupName, int SortOrder, string Code, string Name, string Type, double Credits, string Teacher, string Classroom)>();
+            int studentCount = 0;
+
+            using (var conn = new SqliteConnection($"Data Source={dbPath}"))
+            {
+                conn.Open();
+                SchoolDatabaseService.EnsureSchema(conn);
+
+                using (var sc = new SqliteCommand("SELECT COUNT(*) FROM Students WHERE Level=@lv AND (@rm='' OR Room=@rm)", conn))
+                {
+                    sc.Parameters.AddWithValue("@lv", classLevel);
+                    sc.Parameters.AddWithValue("@rm", room);
+                    studentCount = Convert.ToInt32(sc.ExecuteScalar() ?? 0);
+                }
+
+                string sql = @"
+                    SELECT COALESCE(NULLIF(r.GroupName,''), g.GroupName, 'ไม่ระบุกลุ่มสาระฯ') AS GName,
+                           COALESCE(g.SortOrder, 999) AS GOrder,
+                           r.SubjectCode, r.SubjectName, r.SubjectType, r.Credits, r.TeacherName, r.Classroom
+                    FROM CourseRegistrations r
+                    LEFT JOIN SubjectGroups g ON g.Id = r.GroupId
+                    WHERE r.Semester = @s AND r.AcademicYear = @y AND r.ClassLevel = @lv AND r.Room = @rm
+                    ORDER BY GOrder ASC, r.SubjectCode ASC";
+                using var cmd = new SqliteCommand(sql, conn);
+                cmd.Parameters.AddWithValue("@s", semester);
+                cmd.Parameters.AddWithValue("@y", academicYear);
+                cmd.Parameters.AddWithValue("@lv", classLevel);
+                cmd.Parameters.AddWithValue("@rm", room);
+                using var r = cmd.ExecuteReader();
+                while (r.Read())
+                {
+                    items.Add((
+                        r["GName"]?.ToString() ?? "ไม่ระบุกลุ่มสาระฯ",
+                        Convert.ToInt32(r["GOrder"]),
+                        r["SubjectCode"]?.ToString() ?? string.Empty,
+                        r["SubjectName"]?.ToString() ?? string.Empty,
+                        r["SubjectType"]?.ToString() ?? "พื้นฐาน",
+                        Convert.ToDouble(r["Credits"]),
+                        r["TeacherName"]?.ToString() ?? string.Empty,
+                        r["Classroom"]?.ToString() ?? string.Empty
+                    ));
+                }
+            }
+
+            double totalCredits = items.Sum(x => x.Credits);
+            doc.Blocks.Add(new Paragraph(new Run($"ชั้นเรียน : {roomLabel}    ·    จำนวนนักเรียน : {studentCount} คน    ·    จำนวนวิชา : {items.Count} รายวิชา    ·    หน่วยกิตรวม : {totalCredits:0.0} หน่วยกิต"))
+            {
+                FontSize = 17,
+                FontWeight = FontWeights.Bold,
+                Foreground = NavyBrush,
+                Margin = new Thickness(0, 0, 0, 8)
+            });
+
+            var table = CreateStyledTable(42, 82, 0, 74, 56, 145, 76);
+            var rg = new TableRowGroup();
+
+            var hdr = new TableRow();
+            hdr.Cells.Add(MakeCell("ที่", true, TextAlignment.Center, HeaderBgBrush, 16, NavyBrush));
+            hdr.Cells.Add(MakeCell("รหัสวิชา", true, TextAlignment.Center, HeaderBgBrush, 16, NavyBrush));
+            hdr.Cells.Add(MakeCell("ชื่อรายวิชา", true, TextAlignment.Left, HeaderBgBrush, 16, NavyBrush));
+            hdr.Cells.Add(MakeCell("ประเภท", true, TextAlignment.Center, HeaderBgBrush, 16, NavyBrush));
+            hdr.Cells.Add(MakeCell("หน่วยกิต", true, TextAlignment.Center, HeaderBgBrush, 16, NavyBrush));
+            hdr.Cells.Add(MakeCell("ครูผู้สอน", true, TextAlignment.Left, HeaderBgBrush, 16, NavyBrush));
+            hdr.Cells.Add(MakeCell("ห้องเรียน", true, TextAlignment.Center, HeaderBgBrush, 16, NavyBrush));
+            rg.Rows.Add(hdr);
+
+            if (items.Count == 0)
+            {
+                var emptyRow = new TableRow();
+                var emptyCell = MakeCell("ยังไม่มีรายการลงทะเบียนเรียนสำหรับห้องเรียนนี้", false, TextAlignment.Center, null, 16, MutedTextBrush);
+                emptyCell.ColumnSpan = 7;
+                emptyRow.Cells.Add(emptyCell);
+                rg.Rows.Add(emptyRow);
+            }
+            else
+            {
+                int seq = 0;
+                foreach (var grp in items.GroupBy(x => x.GroupName))
+                {
+                    var grpRow = new TableRow();
+                    var grpCell = MakeCell($"กลุ่มสาระการเรียนรู้ : {grp.Key} ({grp.Count()} วิชา · {grp.Sum(x => x.Credits):0.0} หน่วยกิต)", true, TextAlignment.Left, SoftBgBrush, 16, NavyBrush);
+                    grpCell.ColumnSpan = 7;
+                    grpRow.Cells.Add(grpCell);
+                    rg.Rows.Add(grpRow);
+
+                    foreach (var it in grp)
+                    {
+                        seq++;
+                        var tr = new TableRow();
+                        tr.Cells.Add(MakeCell(seq.ToString(), false, TextAlignment.Center, null, 16));
+                        tr.Cells.Add(MakeCell(it.Code, true, TextAlignment.Center, null, 16));
+                        tr.Cells.Add(MakeCell(it.Name, false, TextAlignment.Left, null, 16));
+                        tr.Cells.Add(MakeCell(it.Type, false, TextAlignment.Center, null, 15.5));
+                        tr.Cells.Add(MakeCell($"{it.Credits:0.0}", false, TextAlignment.Center, null, 16));
+                        tr.Cells.Add(MakeCell(string.IsNullOrWhiteSpace(it.Teacher) ? "-" : it.Teacher, false, TextAlignment.Left, null, 15.5));
+                        tr.Cells.Add(MakeCell(string.IsNullOrWhiteSpace(it.Classroom) ? "-" : it.Classroom, false, TextAlignment.Center, null, 15.5));
+                        rg.Rows.Add(tr);
+                    }
+                }
+
+                var sumRow = new TableRow();
+                var sumLbl = MakeCell($"รวมทั้งสิ้น {items.Count} รายวิชา", true, TextAlignment.Right, HeaderBgBrush, 16, NavyBrush);
+                sumLbl.ColumnSpan = 4;
+                sumRow.Cells.Add(sumLbl);
+                sumRow.Cells.Add(MakeCell($"{totalCredits:0.0}", true, TextAlignment.Center, HeaderBgBrush, 16, NavyBrush));
+                var sumTail = MakeCell(string.Empty, false, TextAlignment.Left, HeaderBgBrush, 16);
+                sumTail.ColumnSpan = 2;
+                sumRow.Cells.Add(sumTail);
+                rg.Rows.Add(sumRow);
+            }
+
+            table.RowGroups.Add(rg);
+            doc.Blocks.Add(table);
+            AddSignatures(doc, school);
+            return doc;
+        }
     }
 }
 

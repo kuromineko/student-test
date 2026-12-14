@@ -75,7 +75,9 @@ namespace StudentTest.Views
             ViewHome.Visibility = Visibility.Visible;
         }
 
-        private void BtnMenuData_Click(object sender, RoutedEventArgs e) => ShowControl("หมวด 1 · จัดการข้อมูลพื้นฐาน (รายวิชา / ครูผู้สอน / นักเรียน)", new ManageDataControl(_activeStdbPath));
+        private void BtnMenuData_Click(object sender, RoutedEventArgs e) => ShowControl("หมวด 1 · ข้อมูลพื้นฐาน (กลุ่มสาระฯ / รายวิชา / ครูผู้สอน / นักเรียน)", new ManageDataControl(_activeStdbPath));
+        public void OpenCourseRegistration() => ShowControl("หมวด 1 · ลงทะเบียนเรียนรายห้อง (แยกตามกลุ่มสาระการเรียนรู้)", new ManageCourseRegistrationControl(_activeStdbPath));
+        private void BtnMenuCourseReg_Click(object sender, RoutedEventArgs e) => OpenCourseRegistration();
         private void BtnMenuAnnouncements_Click(object sender, RoutedEventArgs e) => ShowControl("หมวด 1 · จัดการประกาศข่าวสารของสถานศึกษา", new ManageAnnouncementsControl(_activeStdbPath, isTeacherMode: false));
         private void BtnMenuTimetable_Click(object sender, RoutedEventArgs e) => ShowControl("หมวด 2 · จัดตารางสอน–ตารางเรียน (จ.–ศ. ตั้งเวลาคาบเรียนได้)", new ManageTimetableControl(_activeStdbPath));
         private void BtnMenuExamSchedule_Click(object sender, RoutedEventArgs e) => ShowControl("หมวด 2 · จัดตารางสอบ ห้องสอบ และกรรมการคุมสอบ", new ManageExamScheduleControl(_activeStdbPath));

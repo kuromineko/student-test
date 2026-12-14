@@ -40,8 +40,8 @@
 
                     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,6">
                         <StackPanel>
-                            <!-- หมวด 1 : ข้อมูลพื้นฐาน & ประกาศ -->
-                            <Expander Header="1. ข้อมูลพื้นฐาน &amp; ประกาศ" Style="{StaticResource ObecSidebarCategoryExpander}" IsExpanded="True">
+                            <!-- หมวด 1 : ข้อมูลพื้นฐาน & ลงทะเบียนเรียน -->
+                            <Expander Header="1. ข้อมูลพื้นฐาน &amp; ลงทะเบียนเรียน" Style="{StaticResource ObecSidebarCategoryExpander}" IsExpanded="True">
                                 <StackPanel Margin="0,4,0,4">
                                     <Button x:Name="BtnMenuHome" Style="{StaticResource ObecSidebarButton}" Click="BtnMenuHome_Click">
                                         <StackPanel Orientation="Horizontal">
@@ -52,7 +52,13 @@
                                     <Button x:Name="BtnMenuData" Style="{StaticResource ObecSidebarButton}" Click="BtnMenuData_Click">
                                         <StackPanel Orientation="Horizontal">
                                             <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconUsers}"/>
-                                            <TextBlock Text="ข้อมูลพื้นฐาน (วิชา/ครู/นร.)" VerticalAlignment="Center"/>
+                                            <TextBlock Text="กลุ่มสาระ / วิชา / ครู / นร." VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button x:Name="BtnMenuCourseReg" Style="{StaticResource ObecSidebarButton}" Click="BtnMenuCourseReg_Click">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Path Style="{StaticResource SvgIcon14}" Data="{StaticResource IconList}"/>
+                                            <TextBlock Text="ลงทะเบียนเรียนรายห้อง" VerticalAlignment="Center"/>
                                         </StackPanel>
                                     </Button>
                                     <Button x:Name="BtnMenuAnnouncements" Style="{StaticResource ObecSidebarButton}" Click="BtnMenuAnnouncements_Click">
@@ -192,12 +198,20 @@
                                 </StackPanel>
                                 <TextBlock x:Name="TxtDbStatus" Text="กำลังเชื่อมต่อฐานข้อมูล..." FontSize="12.5" Foreground="{StaticResource ObecTextMutedBrush}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,0,0,20"/>
 
-                                <UniformGrid Columns="4" Margin="0,0,0,12">
-                                    <Button Style="{StaticResource ObecSecondaryButton}" Height="120" Margin="5" Padding="10" HorizontalContentAlignment="Stretch" Click="BtnMenuData_Click">
+                                <UniformGrid Columns="3" Margin="0,0,0,12">
+                                    <Button Style="{StaticResource ObecSecondaryButton}" Height="116" Margin="5" Padding="10" HorizontalContentAlignment="Stretch" Click="BtnMenuData_Click">
                                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                                             <Path Width="24" Height="24" Stretch="Uniform" Data="{StaticResource IconUsers}" Fill="{StaticResource ObecBlueBrush}" HorizontalAlignment="Center" Margin="0,0,0,8"/>
-                                            <TextBlock Text="ข้อมูลพื้นฐาน" FontWeight="Bold" FontSize="13" Foreground="{StaticResource ObecNavyBrush}" TextAlignment="Center"/>
-                                            <TextBlock Text="รายวิชา ครู นักเรียน (Excel)" FontWeight="Normal" FontSize="11" Foreground="{StaticResource ObecTextMutedBrush}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                            <TextBlock Text="กลุ่มสาระ &amp; ข้อมูลพื้นฐาน" FontWeight="Bold" FontSize="13" Foreground="{StaticResource ObecNavyBrush}" TextAlignment="Center"/>
+                                            <TextBlock Text="กลุ่มสาระฯ รายวิชา ครู นักเรียน (Excel)" FontWeight="Normal" FontSize="11" Foreground="{StaticResource ObecTextMutedBrush}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                        </StackPanel>
+                                    </Button>
+
+                                    <Button Style="{StaticResource ObecSecondaryButton}" Height="116" Margin="5" Padding="10" HorizontalContentAlignment="Stretch" Click="BtnMenuCourseReg_Click">
+                                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                            <Path Width="24" Height="24" Stretch="Uniform" Data="{StaticResource IconList}" Fill="{StaticResource ObecSuccessBrush}" HorizontalAlignment="Center" Margin="0,0,0,8"/>
+                                            <TextBlock Text="ลงทะเบียนเรียนรายห้อง" FontWeight="Bold" FontSize="13" Foreground="{StaticResource ObecNavyBrush}" TextAlignment="Center"/>
+                                            <TextBlock Text="จัดชุดวิชาแยกกลุ่มสาระให้แต่ละห้อง + ครูผู้สอน" FontWeight="Normal" FontSize="11" Foreground="{StaticResource ObecTextMutedBrush}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,4,0,0"/>
                                         </StackPanel>
                                     </Button>
 

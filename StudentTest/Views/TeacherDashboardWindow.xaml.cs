@@ -129,6 +129,40 @@ namespace StudentTest.Views
                         }
                     }
 
+                    // รวมรายวิชาที่ได้รับมอบหมายจากระบบลงทะเบียนเรียนรายห้อง (CourseRegistrations) ด้วย เพื่อให้ครูเช็คชื่อ/กรอกคะแนน ปพ.5 ได้ทันที
+                    var existingKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var s in subjects) existingKeys.Add($"{s.SubjectCode}|{s.ClassLevel}");
+
+                    string regQuery = @"
+                        SELECT SubjectCode, MAX(SubjectName) AS SubjectName, ClassLevel
+                        FROM CourseRegistrations
+                        WHERE TeacherCode = @teacherCode
+                           OR (COALESCE(TeacherCode, '') = '' AND TRIM(COALESCE(TeacherName, '')) = @teacherName)
+                        GROUP BY SubjectCode, ClassLevel
+                        ORDER BY ClassLevel, SubjectCode";
+                    using (var regCmd = new SqliteCommand(regQuery, connection))
+                    {
+                        regCmd.Parameters.AddWithValue("@teacherCode", _teacherCode);
+                        regCmd.Parameters.AddWithValue("@teacherName", _teacherName.Trim());
+                        using var rr = regCmd.ExecuteReader();
+                        while (rr.Read())
+                        {
+                            string sc = rr["SubjectCode"]?.ToString() ?? string.Empty;
+                            string lv = rr["ClassLevel"]?.ToString() ?? string.Empty;
+                            if (existingKeys.Add($"{sc}|{lv}"))
+                            {
+                                subjects.Add(new TeacherSubjectModel
+                                {
+                                    ProjectId = 0,
+                                    SubjectCode = sc,
+                                    SubjectName = rr["SubjectName"]?.ToString() ?? string.Empty,
+                                    ClassLevel = lv,
+                                    TotalQuestions = 0
+                                });
+                            }
+                        }
+                    }
+
                     if (subjects.Count == 0)
                     {
                         using var teacherCountCmd = new SqliteCommand("SELECT COUNT(*) FROM Teachers", connection);
